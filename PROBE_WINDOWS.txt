@@ -1,5 +1,5 @@
-data_utc : 2026-11-29T22:23:31Z
-alvo     : 100.70.111.103
+data_utc : 2026-11-29T22:38:35Z
+alvo     : 100.81.0.4
 CR_bytes : 45 | head: 0300002d28e00000
 tentativa 1 resposta: 030000130ed00000123400022f080002
 TCP_3389_ABERTA  : True
