@@ -1,7 +1,7 @@
-ultimo_utc : 2026-12-05T00:10:39Z
-run        : 122
-ip         : 100.83.39.85
-host_fixo : windows-plasma.taild2d531.ts.net.
+ultimo_utc : 2026-12-05T00:26:23Z
+run        : 123
+ip         : 100.122.9.111
+host_fixo : windows-plasma-1.taild2d531.ts.net.
 rdp_3389   : True
 term_service: Running
 explorer   : 1
