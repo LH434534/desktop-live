@@ -1,19 +1,19 @@
 # CONEXAO — WINDOWS REAL via RDP
-data_utc      : 2026-12-09T20:29:56Z
+data_utc      : 2026-12-10T01:47:55Z
 so            : Microsoft Windows Server 2025 Datacenter build 26100
-run           : 145
+run           : 146
 
-Address       : 100.126.153.98:3389
-Host FIXO     : windows-plasma-1.taild2d531.ts.net.   <- use este, nao muda entre boots
+Address       : 100.75.70.14:3389
+Host FIXO     : windows-plasma.taild2d531.ts.net.   <- use este, nao muda entre boots
 Usuario       : winuser
 Senha         : (definida via secret, informada no chat)
 App no celular: RD Client / Windows App (Microsoft Remote Desktop)
               (AVNC nao fala RDP - use o app da Microsoft)
 
-ip_tailnet    : 100.126.153.98
-dns_tailnet   : windows-plasma-1.taild2d531.ts.net.
+ip_tailnet    : 100.75.70.14
+dns_tailnet   : windows-plasma.taild2d531.ts.net.
 rdp_local     : True
-screenshot    : windows_desktop.png (220381 bytes)
+screenshot    : windows_desktop.png (200254 bytes)
 audio         : NATIVO via RDP (resolve o AUDIO_FALHOU do VNC)
 clipboard     : compartilhado
 drives        : redirecionaveis
