@@ -1,0 +1,10 @@
+CONFIG_PLASMA3 (tentativa real de emulador Android) - 2026-12-11T02:00:38Z
+Contexto: o probe anterior achou VirtualMachinePlatform=Enabled, Hyper-V=Enabled, HypervisorPlatform=Enabled. Por isso esta tentativa e real, nao um palpite.
+--- 1) WSA (Windows Subsystem for Android) ---
+WSA: FALHOU - ultimas linhas:   ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûÆ  99% |   ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûÆ  99% |   ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûê  100% |    -  | No package found matching input criteria.
+--- 2) BlueStacks ---
+winget search BlueStacks: BlueStacks BlueStack.BlueStacks 5.22.166.1003 ProductCode: bluestacks winget
+BlueStacks: FALHOU - ultimas linhas:    -  |    \  |    -  | No package found matching input criteria.
+--- 3) TESTE DE ABERTURA DO BLUESTACKS ---
+BlueStacks exe nao encontrado - abertura nao testada
+--- FIM CONFIG_PLASMA3 ---
