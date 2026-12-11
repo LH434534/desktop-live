@@ -1,95 +1,202 @@
-# v7 - INSTALAR / PROVAR O DESKTOP COM WINDOWS DE VERDADE
-# Executado DENTRO do job conectar-windows #7 pelo gancho de hash.
-# ASCII puro: o pwsh 5.1/cp1252 ja quebrou com "──" nesta conversa.
-# NAO reinicia servico, NAO troca senha, NAO derruba o RDP.
 $ErrorActionPreference = 'Continue'
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+$rep = New-Object System.Collections.ArrayList
+function Add-Rep($s) { [void]$rep.Add($s); Write-Output $s }
+$rdPass = 'Plasma!2026#SemTs9'
+$winHome = 'C:\Users\winuser'
+$desk = Join-Path $winHome 'Desktop'
+New-Item -ItemType Directory -Force -Path $desk | Out-Null
+Add-Rep "RUSTDESK - acesso sem Tailscale - $stamp"
+Add-Rep "run: $env:GITHUB_RUN_NUMBER"
+Add-Rep "usuario_execucao: $env:USERNAME"
 
-$o = Get-CimInstance Win32_OperatingSystem
-$c = Get-CimInstance Win32_ComputerSystem
-$cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-$term = (Get-Service TermService -ErrorAction SilentlyContinue).Status
-$audio = (Get-Service Audiosrv -ErrorAction SilentlyContinue).Status
-$explorers = @(Get-Process explorer -ErrorAction SilentlyContinue)
-$rdp = try {
-  Test-NetConnection -ComputerName 127.0.0.1 -Port 3389 `
-    -InformationLevel Quiet -WarningAction SilentlyContinue
-} catch { $false }
-$ts = "$env:ProgramFiles\Tailscale\tailscale.exe"
-$ip = if (Test-Path $ts) { (& $ts ip -4 | Select-Object -First 1) } else { '' }
-$dns = try { (& $ts status --json | ConvertFrom-Json).Self.DNSName } catch { '' }
-
-$linhas = @(
-  'DESKTOP COM WINDOWS DE VERDADE',
-  "gerado_utc   : $stamp",
-  "caption      : $($o.Caption)",
-  "version      : $($o.Version) build $($o.BuildNumber)",
-  "product_name : $($cv.ProductName)",
-  "edition_id   : $($cv.EditionID)",
-  "install_type : $($cv.InstallationType)",
-  "arch         : $($o.OSArchitecture)",
-  "product_type : $($o.ProductType)  (3 = Server, 1 = Workstation)",
-  "host         : $($c.Name)",
-  "cores        : $((Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum)",
-  "ram_gb       : $([math]::Round($c.TotalPhysicalMemory/1GB,1))",
-  "explorer     : $($explorers.Count) processo(s)",
-  "term_service : $term",
-  "audio_srv    : $audio",
-  "rdp_3389     : $rdp",
-  "tailnet_ip   : $ip",
-  "magicdns     : $dns",
-  '',
-  'Isto e um SO Microsoft genuino, nao ReactOS, nao Wine, nao pagina HTML.',
-  'Imagem: GitHub-hosted windows-latest = Windows Server 2025 Datacenter.',
-  'RDP nativo :3389 com audio, clipboard e redirecionamento de drives.'
-)
-
-# --- 1) garante o desktop grafico de pe (best-effort, sem derrubar nada) ---
-if ($explorers.Count -eq 0) {
-  try { Start-Process explorer.exe -ErrorAction SilentlyContinue | Out-Null } catch {}
-  $linhas += 'explorer    : iniciado best-effort (estava ausente)'
+function Invoke-ExeTimeout($exe, $argList, $timeoutSec) {
+  $job = Start-Job -ScriptBlock { param($e, $a) & $e @a 2>&1 | Out-String } -ArgumentList $exe, $argList
+  $done = Wait-Job $job -Timeout $timeoutSec
+  if (-not $done) { Stop-Job $job | Out-Null; Remove-Job $job -Force | Out-Null; return @{ ok = $false; out = 'TIMEOUT' } }
+  $out = Receive-Job $job; Remove-Job $job | Out-Null
+  return @{ ok = $true; out = ($out | Out-String) }
 }
 
-# --- 2) instala evidencia visivel NA AREA DE TRABALHO do usuario ---
-$desk = 'C:\Users\winuser\Desktop'
-try { New-Item -ItemType Directory -Force -Path $desk | Out-Null } catch {}
-try {
-  [System.IO.File]::WriteAllLines(
-    "$desk\WINDOWS_DE_VERDADE.txt",
-    [string[]]$linhas,
-    (New-Object System.Text.UTF8Encoding($false))
-  )
-  $linhas += 'desktop_file : WINDOWS_DE_VERDADE.txt gravado'
-} catch { $linhas += "desktop_file ERRO: $($_.Exception.Message)" }
-
-# --- 3) atalho real para winver.exe (prova visual de um clique) ---
-try {
-  $w = New-Object -ComObject WScript.Shell
-  $s = $w.CreateShortcut("$desk\Este PC - Windows real.lnk")
-  $s.TargetPath = "$env:WINDIR\System32\winver.exe"
-  $s.Description = 'Mostra a versao genuine do Windows instalado'
-  $s.Save()
-  $linhas += 'atalho       : Este PC - Windows real.lnk -> winver.exe'
-} catch { $linhas += "atalho ERRO: $($_.Exception.Message)" }
-
-# --- 4) publica a prova no repo (o watchdog le daqui) ---
-try {
-  Set-Location $env:GITHUB_WORKSPACE
-  [System.IO.File]::WriteAllLines(
-    'INSTALACAO_DESKTOP.txt',
-    [string[]]$linhas,
-    (New-Object System.Text.UTF8Encoding($false))
-  )
-  git add -f INSTALACAO_DESKTOP.txt 2>&1 | Out-Null
-  git commit -m "instalacao desktop windows real $stamp" 2>&1 | Out-Null
-  for ($i = 1; $i -le 5; $i++) {
-    git pull --rebase -X theirs origin main 2>&1 | Out-Null
-    git push origin HEAD:main 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) { break }
-    Start-Sleep -Seconds ($i * 2)
+function Find-RustDesk {
+  foreach ($p in @("$env:ProgramFiles\RustDesk\RustDesk.exe", "$env:ProgramFiles\RustDesk\rustdesk.exe", "${env:ProgramFiles(x86)}\RustDesk\RustDesk.exe")) {
+    if (Test-Path $p) { return $p }
   }
-  $linhas += "publicado    : INSTALACAO_DESKTOP.txt (push rc=$LASTEXITCODE)"
-} catch { $linhas += "publicado ERRO: $($_.Exception.Message)" }
+  $f = Get-ChildItem "$env:ProgramFiles\RustDesk" -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($f) { return $f.FullName }
+  return $null
+}
 
-$linhas | ForEach-Object { "  $_" }
+function Get-RustDeskId($exe) {
+  if ($exe) {
+    $r = Invoke-ExeTimeout $exe @('--get-id') 30
+    $m = [regex]::Match($r.out, '\d{6,}')
+    if ($m.Success) { return $m.Value }
+    Add-Rep "get-id saida: $($r.out.Trim())"
+  }
+  $tomls = @(
+    "$env:APPDATA\RustDesk\config\RustDesk.toml",
+    'C:\Users\winuser\AppData\Roaming\RustDesk\config\RustDesk.toml',
+    'C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\RustDesk\config\RustDesk.toml'
+  )
+  foreach ($t in $tomls) {
+    if (Test-Path $t) {
+      $c = Get-Content $t -Raw -ErrorAction SilentlyContinue
+      $m = [regex]::Match($c, "id\s*=\s*'(\d+)'")
+      if ($m.Success) { Add-Rep "id via toml: $t"; return $m.Groups[1].Value }
+    }
+  }
+  return ''
+}
+
+Add-Rep '--- 1) WINGET SEARCH / INSTALL ---'
+try {
+  $search = winget search RustDesk --disable-interactivity 2>&1 | Out-String
+  foreach ($line in ($search -split "`r?`n")) { if ($line -match 'RustDesk') { Add-Rep "search: $($line.Trim())" } }
+} catch { Add-Rep "winget search ERRO: $($_.Exception.Message)" }
+
+$exe = Find-RustDesk
+if ($exe) { Add-Rep "rustdesk ja instalado: $exe" }
+else {
+  Add-Rep 'winget RustDesk.RustDesk : instalando (limite 300s)...'
+  $job = Start-Job -ScriptBlock { winget install --id RustDesk.RustDesk -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String }
+  $done = Wait-Job $job -Timeout 300
+  if (-not $done) { Stop-Job $job | Out-Null; Remove-Job $job -Force | Out-Null; Add-Rep 'winget RustDesk: TIMEOUT 300s' }
+  else { $o = Receive-Job $job; Remove-Job $job | Out-Null; Add-Rep "winget RustDesk: $(if ($o -match 'Successfully installed') { 'OK' } else { 'FALHOU/INCONCLUSIVO' })" }
+  $exe = Find-RustDesk
+}
+Add-Rep "rustdesk_exe: $exe"
+if ($exe) {
+  $ver = (Get-Item $exe).VersionInfo.FileVersion
+  Add-Rep "rustdesk_versao: $ver"
+  $h = Invoke-ExeTimeout $exe @('--help') 15
+  $first = (($h.out -split "`r?`n") | Where-Object { $_ -match '\S' } | Select-Object -First 3) -join ' | '
+  Add-Rep "rustdesk_help_ok: $($h.ok) primeiras_linhas: $first"
+}
+
+Add-Rep '--- 2) SERVICO ---'
+$svc = Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue
+if (-not $svc -and $exe) {
+  Add-Rep 'servico RustDesk ausente, tentando --install-service'
+  $r = Invoke-ExeTimeout $exe @('--install-service') 60
+  Add-Rep "install-service ok=$($r.ok) saida: $($r.out.Trim())"
+  Start-Sleep -Seconds 5
+  $svc = Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue
+}
+if ($svc) {
+  try { Set-Service -Name 'RustDesk' -StartupType Automatic -ErrorAction Stop } catch { Add-Rep "set-service ERRO: $($_.Exception.Message)" }
+  try { Start-Service -Name 'RustDesk' -ErrorAction Stop } catch { Add-Rep "start-service: $($_.Exception.Message)" }
+  Start-Sleep -Seconds 5
+  $svc = Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue
+  Add-Rep "servico: $($svc.Name) status=$($svc.Status) start=$($svc.StartType)"
+} else { Add-Rep 'servico: NAO ENCONTRADO' }
+
+Add-Rep '--- 3) FIREWALL ---'
+if ($exe) {
+  try {
+    $rule = Get-NetFirewallRule -DisplayName 'RustDesk' -ErrorAction SilentlyContinue
+    if (-not $rule) {
+      New-NetFirewallRule -DisplayName 'RustDesk' -Direction Inbound -Program $exe -Action Allow -Profile Any | Out-Null
+      Add-Rep 'firewall: regra RustDesk criada'
+    } else { Add-Rep 'firewall: regra RustDesk ja existia' }
+  } catch { Add-Rep "firewall ERRO: $($_.Exception.Message)" }
+}
+
+Add-Rep '--- 4) SENHA PERMANENTE + OPCOES ---'
+$passOk = $false
+if ($exe) {
+  $r = Invoke-ExeTimeout $exe @('--password', $rdPass) 60
+  Add-Rep "password ok=$($r.ok) saida: $($r.out.Trim())"
+  if ($r.ok) { $passOk = $true }
+  $r1 = Invoke-ExeTimeout $exe @('--option', 'approve-mode', 'password') 30
+  Add-Rep "option approve-mode ok=$($r1.ok) saida: $($r1.out.Trim())"
+  $r2 = Invoke-ExeTimeout $exe @('--option', 'verification-method', 'use-permanent-password') 30
+  Add-Rep "option verification-method ok=$($r2.ok) saida: $($r2.out.Trim())"
+  try {
+    Restart-Service -Name 'RustDesk' -Force -ErrorAction Stop
+    Add-Rep 'servico reiniciado apos senha'
+  } catch { Add-Rep "restart-service: $($_.Exception.Message)" }
+  Start-Sleep -Seconds 8
+}
+
+Add-Rep '--- 5) ID + VERIFICACAO ---'
+$rdId = ''
+for ($i = 0; $i -lt 6; $i++) {
+  $rdId = Get-RustDeskId $exe
+  if ($rdId -match '^\d+$') { break }
+  Start-Sleep -Seconds 10
+}
+$svc = Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue
+$svcStatus = if ($svc) { $svc.Status } else { 'ausente' }
+Add-Rep "rustdesk_id: $rdId"
+Add-Rep "servico_status_final: $svcStatus"
+Add-Rep "senha_definida: $passOk"
+
+$anyId = ''
+if (-not ($rdId -match '^\d+$') -or $svcStatus -ne 'Running') {
+  Add-Rep '--- 6) RESERVA ANYDESK (RustDesk falhou) ---'
+  try {
+    $search = winget search AnyDesk --disable-interactivity 2>&1 | Out-String
+    foreach ($line in ($search -split "`r?`n")) { if ($line -match 'AnyDesk') { Add-Rep "search: $($line.Trim())" } }
+  } catch {}
+  $job = Start-Job -ScriptBlock { winget install --id AnyDeskSoftwareGmbH.AnyDesk -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String }
+  $done = Wait-Job $job -Timeout 300
+  if (-not $done) { Stop-Job $job | Out-Null; Remove-Job $job -Force | Out-Null; Add-Rep 'winget AnyDesk: TIMEOUT 300s' }
+  else { $o = Receive-Job $job; Remove-Job $job | Out-Null; Add-Rep "winget AnyDesk: $(if ($o -match 'Successfully installed') { 'OK' } else { 'FALHOU/INCONCLUSIVO' })" }
+  $anyExe = $null
+  foreach ($p in @("$env:ProgramFiles\AnyDesk\AnyDesk.exe", "${env:ProgramFiles(x86)}\AnyDesk\AnyDesk.exe")) { if (Test-Path $p) { $anyExe = $p } }
+  Add-Rep "anydesk_exe: $anyExe"
+  if ($anyExe) {
+    $job = Start-Job -ScriptBlock { param($e, $p) $p | & $e --set-password 2>&1 | Out-String } -ArgumentList $anyExe, $rdPass
+    $done = Wait-Job $job -Timeout 60
+    if (-not $done) { Stop-Job $job | Out-Null; Remove-Job $job -Force | Out-Null; Add-Rep 'anydesk set-password: TIMEOUT' }
+    else { $o = Receive-Job $job; Remove-Job $job | Out-Null; Add-Rep "anydesk set-password saida: $($o.Trim())" }
+    Start-Sleep -Seconds 5
+    $r = Invoke-ExeTimeout $anyExe @('--get-id') 30
+    $m = [regex]::Match($r.out, '\d{6,}')
+    if ($m.Success) { $anyId = $m.Value }
+    Add-Rep "anydesk_id: $anyId"
+    $asvc = Get-Service -Name 'AnyDesk' -ErrorAction SilentlyContinue
+    Add-Rep "anydesk_servico: $(if ($asvc) { $asvc.Status } else { 'ausente' })"
+  }
+}
+
+Add-Rep '--- FIM RUSTDESK ---'
+$reportText = ($rep -join "`r`n")
+$public = @(
+  'RUSTDESK - acesso sem Tailscale',
+  "data_utc       : $stamp",
+  "run            : $env:GITHUB_RUN_NUMBER",
+  "rustdesk_id    : $rdId",
+  "servico        : $svcStatus",
+  "senha_definida : $passOk (senha informada no chat, nao gravada aqui)",
+  'app_android    : RustDesk (Play Store), sem conta',
+  'como_conectar  : abrir o app, digitar o rustdesk_id acima, conectar, digitar a senha',
+  'nota           : o ID muda a cada boot; a versao atual e sempre a deste arquivo'
+)
+if ($anyId) {
+  $public += @("anydesk_id     : $anyId", 'reserva        : AnyDesk, mesma senha informada no chat')
+}
+$publicText = ($public -join "`r`n")
+Set-Content -Path "$desk\RUSTDESK.txt" -Value $publicText -Encoding UTF8
+Set-Content -Path "$desk\RUSTDESK_RELATORIO.txt" -Value $reportText -Encoding UTF8
+if ($env:GITHUB_WORKSPACE) { Set-Location $env:GITHUB_WORKSPACE }
+Set-Content -Path 'RUSTDESK.txt' -Value $publicText -Encoding UTF8
+Set-Content -Path 'RUSTDESK_RELATORIO.txt' -Value $reportText -Encoding UTF8
+$files = @('RUSTDESK.txt', 'RUSTDESK_RELATORIO.txt')
+if ($anyId) {
+  Set-Content -Path 'ANYDESK.txt' -Value $publicText -Encoding UTF8
+  $files += 'ANYDESK.txt'
+}
+git config user.name 'config-rustdesk'
+git config user.email 'config-rustdesk@localhost'
+git add $files
+git commit -m "rustdesk sem tailscale $stamp" 2>&1 | Out-Null
+for ($i = 0; $i -lt 5; $i++) {
+  git pull --rebase -X theirs origin main 2>&1 | Out-Null
+  git push origin HEAD:main 2>&1 | Out-Null
+  if ($LASTEXITCODE -eq 0) { break }
+  Start-Sleep -Seconds 3
+}
+Write-Output "publicacao RUSTDESK.txt push rc=$LASTEXITCODE"
 exit 0
