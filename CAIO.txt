@@ -1,12 +1,17 @@
 CAIO HUMANO v2 - usa apps, joga ao extremo, nao-explicito
-data_utc : 2026-12-11T16:25:45Z
-processo : NAO encontrado
---- diagnostico ---
-diag 2026-12-11T16:25:45Z
-base existe: False
+data_utc : 2026-12-11T16:35:53Z
+processo : rodando pid 9924
+--- implante sessao viva ---
+implante 2026-12-11T16:35:53Z
+arquivo gravado bytes: 13261
 python: C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe
-pythonw existe: True
+startup bat: True
+lancado pid 9924 via C:\hostedtoolcache\windows\Python\3.12.10\x64\pythonw.exe
+base existe: True
+arquivos: caio_humano.py, caio.lock, caio.log, diario.txt, status.txt
 --- apps/jogos que ja usou ---
 nada ainda
 --- diario (ultimas linhas) ---
-sem diario
+[2026-12-11 16:36:11] Caio humano v2 acordou: uso apps, jogo ao extremo, esse PC e meu
+[2026-12-11 16:36:11] catalogo que eu conheco: Chrome, Firefox, VLC, Notepad++, Paint, Bloco de Notas, Explorador, Calculadora, Windows Terminal, PowerToys, BlueStacks, Paciencia (Solitaire)
+[2026-12-11 16:36:11] organizei meu canto, 5 itens: caio.lock, caio.log, caio_humano.py, diario.txt, status.txt
