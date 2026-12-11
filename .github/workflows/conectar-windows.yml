@@ -506,14 +506,17 @@ jobs:
               Expand-Archive -Path $zip -DestinationPath $dir -Force
               $setup = Get-ChildItem $dir -Filter 'VBCABLE_Setup_x64.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
               if ($setup) {
-                $p = Start-Process $setup.FullName -ArgumentList '-i','-h' -Wait -PassThru -ErrorAction SilentlyContinue
-                "VBCABLE setup rc=$($p.ExitCode)"
+                $p = Start-Process $setup.FullName -ArgumentList '-i','-h' -PassThru -ErrorAction SilentlyContinue
+                if ($p -and -not $p.WaitForExit(90000)) { try { $p.Kill() } catch {}; "VBCABLE setup timeout 90s, morto" }
+                "VBCABLE setup rc=$(if ($p) { $p.ExitCode } else { 'sem processo' })"
                 Start-Sleep -Seconds 8
               }
               $eps = @(Get-PnpDevice -Class AudioEndpoint -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'OK' })
               if ($eps.Count -eq 0) {
                 foreach ($inf in @(Get-ChildItem $dir -Filter '*.inf' -Recurse -ErrorAction SilentlyContinue)) {
-                  pnputil /add-driver $inf.FullName /install 2>&1 | Select-Object -Last 3
+                  $job = Start-Job { param($f) pnputil /add-driver $f /install } -ArgumentList $inf.FullName
+                  if (Wait-Job $job -Timeout 60) { Receive-Job $job | Select-Object -Last 3 } else { Stop-Job $job; "pnputil timeout 60s" }
+                  Remove-Job $job -Force -ErrorAction SilentlyContinue
                 }
                 Start-Sleep -Seconds 8
               }
@@ -571,6 +574,7 @@ jobs:
           exit 0
 
       - name: '5f/8 Caio humano autonomo (best-effort)'
+        if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 8
         shell: pwsh
@@ -796,6 +800,7 @@ jobs:
           exit 0
 
       - name: '6/8 mantem vivo, auto-repara e renova'
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
