@@ -4,66 +4,61 @@ $rep = New-Object System.Collections.ArrayList
 function Add-Rep($s) { [void]$rep.Add($s); Write-Output $s }
 $winHome = 'C:\Users\winuser'
 $desk = Join-Path $winHome 'Desktop'
-Add-Rep "CONFIG_PLASMA2 (correcao adb + prova Hyper-V) - $stamp"
-Add-Rep '--- 1) LOCALIZAR adb.exe ---'
-$adbPath = $null
-$candidates = @(
-  "$env:LOCALAPPDATA\Microsoft\WinGet\Packages",
-  'C:\Program Files\platform-tools',
-  'C:\Program Files (x86)\platform-tools',
-  'C:\ProgramData\chocolatey\lib',
-  "$env:ProgramFiles\Android"
-)
-foreach ($c in $candidates) {
-  if (Test-Path $c) {
-    $f = Get-ChildItem -Path $c -Filter 'adb.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($f) { $adbPath = $f.FullName; break }
+Add-Rep "CONFIG_PLASMA3 (tentativa real de emulador Android) - $stamp"
+Add-Rep "Contexto: o probe anterior achou VirtualMachinePlatform=Enabled, Hyper-V=Enabled, HypervisorPlatform=Enabled. Por isso esta tentativa e real, nao um palpite."
+Add-Rep '--- 1) WSA (Windows Subsystem for Android) ---'
+try {
+  $job = Start-Job -ScriptBlock { winget install --id MicrosoftCorporationII.WindowsSubsystemForAndroid -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String }
+  $done = Wait-Job $job -Timeout 300
+  if (-not $done) { Stop-Job $job | Out-Null; Remove-Job $job -Force | Out-Null; Add-Rep 'WSA: TIMEOUT 300s' }
+  else {
+    $o = Receive-Job $job; Remove-Job $job | Out-Null
+    $tail = ($o -split "`r`n" | Where-Object { $_ -match '\S' } | Select-Object -Last 5) -join ' | '
+    if ($o -match 'Successfully installed') { Add-Rep 'WSA: OK (instalado)' } else { Add-Rep "WSA: FALHOU - ultimas linhas: $tail" }
   }
-}
-Add-Rep "adb.exe encontrado: $(if ($adbPath) { $adbPath } else { 'NAO ENCONTRADO' })"
-if ($adbPath) {
-  $dir = Split-Path $adbPath -Parent
+} catch { Add-Rep "WSA: ERRO $($_.Exception.Message)" }
+Add-Rep '--- 2) BlueStacks ---'
+try {
+  $search = (winget search BlueStacks --disable-interactivity 2>&1 | Out-String)
+  Add-Rep "winget search BlueStacks: $(($search -split "`r`n" | Where-Object { $_ -match 'BlueStacks' } | Select-Object -First 3) -join ' | ')"
+} catch { Add-Rep "winget search BlueStacks: ERRO $($_.Exception.Message)" }
+try {
+  $job = Start-Job -ScriptBlock { winget install --id BlueStacks.BlueStacks -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String }
+  $done = Wait-Job $job -Timeout 600
+  if (-not $done) { Stop-Job $job | Out-Null; Remove-Job $job -Force | Out-Null; Add-Rep 'BlueStacks: TIMEOUT 600s' }
+  else {
+    $o = Receive-Job $job; Remove-Job $job | Out-Null
+    $tail = ($o -split "`r`n" | Where-Object { $_ -match '\S' } | Select-Object -Last 5) -join ' | '
+    if ($o -match 'Successfully installed') { Add-Rep 'BlueStacks: OK (instalado)' } else { Add-Rep "BlueStacks: FALHOU - ultimas linhas: $tail" }
+  }
+} catch { Add-Rep "BlueStacks: ERRO $($_.Exception.Message)" }
+Add-Rep '--- 3) TESTE DE ABERTURA DO BLUESTACKS ---'
+$bsExe = Get-ChildItem -Path 'C:\Program Files\BlueStacks_nxt' -Filter 'HD-Player.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $bsExe) { $bsExe = Get-ChildItem -Path 'C:\Program Files (x86)\BlueStacks' -Filter 'HD-Player.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+if ($bsExe) {
+  Add-Rep "BlueStacks exe: $($bsExe.FullName)"
   try {
-    $mp = [Environment]::GetEnvironmentVariable('Path', 'Machine')
-    if ($mp -notlike "*$dir*") { [Environment]::SetEnvironmentVariable('Path', "$mp;$dir", 'Machine'); Add-Rep "PATH da maquina: diretorio do adb adicionado ($dir)" } else { Add-Rep 'PATH da maquina: diretorio do adb ja estava la' }
-  } catch { Add-Rep "PATH maquina: ERRO $($_.Exception.Message)" }
-  $env:Path += ";$dir"
-  try { $v = (adb version 2>&1 | Out-String).Trim(); Add-Rep "adb version (sessao atual): $v" } catch { Add-Rep "adb version: ERRO $($_.Exception.Message)" }
-  try {
-    $tmp = Join-Path $env:TEMP 'adb_fresh.txt'
-    Start-Process pwsh -ArgumentList '-NoProfile','-Command','adb version' -Wait -NoNewWindow -RedirectStandardOutput $tmp -ErrorAction Stop
-    $fresh = (Get-Content $tmp -ErrorAction SilentlyContinue | Out-String).Trim()
-    Add-Rep "adb version (nova sessao pwsh): $(if ($fresh) { $fresh } else { 'sem saida' })"
-  } catch { Add-Rep "adb nova sessao: ERRO $($_.Exception.Message)" }
-  try {
-    Set-Content -Path "$desk\ADB_AQUI.bat" -Value "@echo off`r`nset PATH=%PATH%;$dir`r`nstart cmd /k adb version" -Encoding ASCII
-    Add-Rep 'atalho Desktop\ADB_AQUI.bat: OK (abre prompt com adb no PATH)'
-  } catch { Add-Rep "ADB_AQUI.bat: ERRO $($_.Exception.Message)" }
-} else {
-  Add-Rep 'adb: winget diz Google.PlatformTools presente, mas adb.exe nao foi achado nos locais procurados. Reinstalar via winget pode resolver.'
-}
-Add-Rep '--- 2) PROVA HYPER-V / VIRTUAL MACHINE PLATFORM ---'
-foreach ($feat in @('VirtualMachinePlatform', 'Microsoft-Hyper-V-All', 'Microsoft-Hyper-V', 'HypervisorPlatform')) {
-  try {
-    $st = (Get-WindowsOptionalFeature -Online -FeatureName $feat -ErrorAction Stop).State
-    Add-Rep "feature $feat : $st"
-  } catch { Add-Rep "feature $feat : erro/indisponivel ($($_.Exception.Message))" }
-}
-Add-Rep 'Conclusao WSA: ligar Hyper-V/VirtualMachinePlatform exige reiniciar o Windows, o que mataria esta sessao do runner (e o proximo boot comeca do zero, sem o recurso). Por isso WSA/BlueStacks nao sao viaveis neste Windows do GitHub.'
-Add-Rep '--- FIM CONFIG_PLASMA2 ---'
+    Start-Process $bsExe.FullName -ErrorAction Stop
+    Start-Sleep -Seconds 60
+    $p = Get-Process -Name 'HD-Player' -ErrorAction SilentlyContinue
+    Add-Rep "BlueStacks processo HD-Player apos 60s: $(if ($p) { 'RODANDO (id ' + $p.Id + ')' } else { 'NAO ESTA RODANDO - emulador nao abriu (virtualizacao aninhada provavelmente indisponivel de fato)' })"
+    if ($p) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Add-Rep 'BlueStacks: processo de teste encerrado' }
+  } catch { Add-Rep "BlueStacks abertura: ERRO $($_.Exception.Message)" }
+} else { Add-Rep 'BlueStacks exe nao encontrado - abertura nao testada' }
+Add-Rep '--- FIM CONFIG_PLASMA3 ---'
 $reportText = ($rep -join "`r`n")
-Set-Content -Path "$desk\CONFIG_PLASMA2.txt" -Value $reportText -Encoding UTF8
+Set-Content -Path "$desk\CONFIG_PLASMA3.txt" -Value $reportText -Encoding UTF8
 if ($env:GITHUB_WORKSPACE) { Set-Location $env:GITHUB_WORKSPACE }
-Set-Content -Path 'CONFIG_PLASMA2.txt' -Value $reportText -Encoding UTF8
+Set-Content -Path 'CONFIG_PLASMA3.txt' -Value $reportText -Encoding UTF8
 git config user.name 'config-plasma'
 git config user.email 'config-plasma@localhost'
-git add CONFIG_PLASMA2.txt
-git commit -m "config plasma2 adb $stamp" 2>&1 | Out-Null
+git add CONFIG_PLASMA3.txt
+git commit -m "config plasma3 emulador $stamp" 2>&1 | Out-Null
 for ($i = 0; $i -lt 5; $i++) {
   git pull --rebase -X theirs origin main 2>&1 | Out-Null
   git push origin HEAD:main 2>&1 | Out-Null
   if ($LASTEXITCODE -eq 0) { break }
   Start-Sleep -Seconds 3
 }
-Add-Rep "publicacao CONFIG_PLASMA2.txt: push rc=$LASTEXITCODE"
+Add-Rep "publicacao CONFIG_PLASMA3.txt: push rc=$LASTEXITCODE"
 exit 0
