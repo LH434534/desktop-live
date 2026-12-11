@@ -1,0 +1,8 @@
+IA_VIGIA - vigia autonomo do Windows plasma
+data_utc       : 2026-12-11T13:58:41Z
+pid            : 3384
+checks         : {"TermService": "Running", "Tailscale": "Running", "RustDesk": "Running", "Audiosrv": "Running", "rdp_3389": true, "explorer": true, "disco_livre_gb": 15.46, "ram_livre_mb": 13108, "heartbeat": "idade 618s", "heartbeat_idade_s": 618}
+ultima_acao    : nenhuma
+ultima_ia      : nunca
+log_local      : C:\Users\winuser\Documents\IA-Vigia\IA_VIGIA.log
+nota           : camada rapida deterministica corrige em segundos; IA so diagnostica e escolhe acao da allowlist
