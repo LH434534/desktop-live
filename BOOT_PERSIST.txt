@@ -1,0 +1,6 @@
+BOOT_PERSIST - 2026-12-11T12:16:18Z
+run: 154
+[plasma-boot-persist] dev_mode: AllowAllTrustedApps=1 AllowDevelopmentWithoutDevLicense=1 (1 = sideload liberado)
+[plasma-boot-persist] choco aria2/wget: executado
+[plasma-boot-persist] check aria2c: C:\ProgramData\Chocolatey\bin\aria2c.exe
+[plasma-boot-persist] check wget: C:\ProgramData\Chocolatey\bin\wget.exe
