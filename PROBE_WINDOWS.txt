@@ -1,8 +1,10 @@
-data_utc : 2026-12-11T14:40:04Z
-alvo     : 100.110.34.117
+data_utc : 2026-12-11T15:49:26Z
+alvo     : 100.94.174.32
 CR_bytes : 45 | head: 0300002d28e00000
-tentativa 1 resposta: 030000130ed00000123400022f080002
-TCP_3389_ABERTA  : True
-RDP_X224_CONFIRM : True
-RDP_ALCANCAVEL   : True
-ESTADO           : OK
+tentativa 1 erro: TimeoutError timed out
+tentativa 2 erro: TimeoutError timed out
+tentativa 3 erro: TimeoutError timed out
+TCP_3389_ABERTA  : False
+RDP_X224_CONFIRM : False
+RDP_ALCANCAVEL   : False
+ESTADO           : QUEDA
