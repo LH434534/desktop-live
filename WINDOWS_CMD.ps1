@@ -1,95 +1,34 @@
-# v7 - INSTALAR / PROVAR O DESKTOP COM WINDOWS DE VERDADE
-# Executado DENTRO do job conectar-windows #7 pelo gancho de hash.
-# ASCII puro: o pwsh 5.1/cp1252 ja quebrou com "──" nesta conversa.
-# NAO reinicia servico, NAO troca senha, NAO derruba o RDP.
 $ErrorActionPreference = 'Continue'
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-
-$o = Get-CimInstance Win32_OperatingSystem
-$c = Get-CimInstance Win32_ComputerSystem
-$cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-$term = (Get-Service TermService -ErrorAction SilentlyContinue).Status
-$audio = (Get-Service Audiosrv -ErrorAction SilentlyContinue).Status
-$explorers = @(Get-Process explorer -ErrorAction SilentlyContinue)
-$rdp = try {
-  Test-NetConnection -ComputerName 127.0.0.1 -Port 3389 `
-    -InformationLevel Quiet -WarningAction SilentlyContinue
-} catch { $false }
-$ts = "$env:ProgramFiles\Tailscale\tailscale.exe"
-$ip = if (Test-Path $ts) { (& $ts ip -4 | Select-Object -First 1) } else { '' }
-$dns = try { (& $ts status --json | ConvertFrom-Json).Self.DNSName } catch { '' }
-
-$linhas = @(
-  'DESKTOP COM WINDOWS DE VERDADE',
-  "gerado_utc   : $stamp",
-  "caption      : $($o.Caption)",
-  "version      : $($o.Version) build $($o.BuildNumber)",
-  "product_name : $($cv.ProductName)",
-  "edition_id   : $($cv.EditionID)",
-  "install_type : $($cv.InstallationType)",
-  "arch         : $($o.OSArchitecture)",
-  "product_type : $($o.ProductType)  (3 = Server, 1 = Workstation)",
-  "host         : $($c.Name)",
-  "cores        : $((Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum)",
-  "ram_gb       : $([math]::Round($c.TotalPhysicalMemory/1GB,1))",
-  "explorer     : $($explorers.Count) processo(s)",
-  "term_service : $term",
-  "audio_srv    : $audio",
-  "rdp_3389     : $rdp",
-  "tailnet_ip   : $ip",
-  "magicdns     : $dns",
-  '',
-  'Isto e um SO Microsoft genuino, nao ReactOS, nao Wine, nao pagina HTML.',
-  'Imagem: GitHub-hosted windows-latest = Windows Server 2025 Datacenter.',
-  'RDP nativo :3389 com audio, clipboard e redirecionamento de drives.'
-)
-
-# --- 1) garante o desktop grafico de pe (best-effort, sem derrubar nada) ---
-if ($explorers.Count -eq 0) {
-  try { Start-Process explorer.exe -ErrorAction SilentlyContinue | Out-Null } catch {}
-  $linhas += 'explorer    : iniciado best-effort (estava ausente)'
+$rep = New-Object System.Collections.ArrayList
+function Add-Rep($s) { [void]$rep.Add($s); Write-Output $s }
+$winHome = 'C:\Users\winuser'
+$desk = Join-Path $winHome 'Desktop'
+$perfil = Join-Path $winHome 'Perfil'
+New-Item -ItemType Directory -Force -Path $perfil | Out-Null
+Add-Rep "CONFIG_PLASMA5 (persistencia entre boots) - $stamp"
+Add-Rep 'O workflow reinstala no proximo boot os apps listados em Perfil\REINSTALAR.txt (max 6 IDs). Apps fora da imagem base somem no proximo boot se nao estiverem aqui.'
+$ids = @('VideoLAN.VLC', 'qBittorrent.qBittorrent', 'Notepad++.Notepad++', 'Microsoft.PowerToys', 'Google.PlatformTools', 'BlueStack.BlueStacks')
+Set-Content -Path "$perfil\REINSTALAR.txt" -Value $ids -Encoding UTF8
+Add-Rep "REINSTALAR.txt gravado com $($ids.Count) IDs:"
+foreach ($id in $ids) { Add-Rep "  - $id" }
+Add-Rep "conteudo conferido: $((Get-Content "$perfil\REINSTALAR.txt" | Out-String).Trim() -replace "`r`n", ', ')"
+Add-Rep 'A pasta Perfil entra no cofre (estado.cofre) e e restaurada no proximo boot; o workflow reinstala esses 6 apps sozinho.'
+Add-Rep '--- FIM CONFIG_PLASMA5 ---'
+$reportText = ($rep -join "`r`n")
+Set-Content -Path "$desk\CONFIG_PLASMA5.txt" -Value $reportText -Encoding UTF8
+if ($env:GITHUB_WORKSPACE) { Set-Location $env:GITHUB_WORKSPACE }
+Set-Content -Path 'CONFIG_PLASMA5.txt' -Value $reportText -Encoding UTF8
+Set-Content -Path 'REINSTALAR_PLASMA.txt' -Value $ids -Encoding UTF8
+git config user.name 'config-plasma'
+git config user.email 'config-plasma@localhost'
+git add CONFIG_PLASMA5.txt REINSTALAR_PLASMA.txt
+git commit -m "config plasma5 persistencia $stamp" 2>&1 | Out-Null
+for ($i = 0; $i -lt 5; $i++) {
+  git pull --rebase -X theirs origin main 2>&1 | Out-Null
+  git push origin HEAD:main 2>&1 | Out-Null
+  if ($LASTEXITCODE -eq 0) { break }
+  Start-Sleep -Seconds 3
 }
-
-# --- 2) instala evidencia visivel NA AREA DE TRABALHO do usuario ---
-$desk = 'C:\Users\winuser\Desktop'
-try { New-Item -ItemType Directory -Force -Path $desk | Out-Null } catch {}
-try {
-  [System.IO.File]::WriteAllLines(
-    "$desk\WINDOWS_DE_VERDADE.txt",
-    [string[]]$linhas,
-    (New-Object System.Text.UTF8Encoding($false))
-  )
-  $linhas += 'desktop_file : WINDOWS_DE_VERDADE.txt gravado'
-} catch { $linhas += "desktop_file ERRO: $($_.Exception.Message)" }
-
-# --- 3) atalho real para winver.exe (prova visual de um clique) ---
-try {
-  $w = New-Object -ComObject WScript.Shell
-  $s = $w.CreateShortcut("$desk\Este PC - Windows real.lnk")
-  $s.TargetPath = "$env:WINDIR\System32\winver.exe"
-  $s.Description = 'Mostra a versao genuine do Windows instalado'
-  $s.Save()
-  $linhas += 'atalho       : Este PC - Windows real.lnk -> winver.exe'
-} catch { $linhas += "atalho ERRO: $($_.Exception.Message)" }
-
-# --- 4) publica a prova no repo (o watchdog le daqui) ---
-try {
-  Set-Location $env:GITHUB_WORKSPACE
-  [System.IO.File]::WriteAllLines(
-    'INSTALACAO_DESKTOP.txt',
-    [string[]]$linhas,
-    (New-Object System.Text.UTF8Encoding($false))
-  )
-  git add -f INSTALACAO_DESKTOP.txt 2>&1 | Out-Null
-  git commit -m "instalacao desktop windows real $stamp" 2>&1 | Out-Null
-  for ($i = 1; $i -le 5; $i++) {
-    git pull --rebase -X theirs origin main 2>&1 | Out-Null
-    git push origin HEAD:main 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) { break }
-    Start-Sleep -Seconds ($i * 2)
-  }
-  $linhas += "publicado    : INSTALACAO_DESKTOP.txt (push rc=$LASTEXITCODE)"
-} catch { $linhas += "publicado ERRO: $($_.Exception.Message)" }
-
-$linhas | ForEach-Object { "  $_" }
+Add-Rep "publicacao: push rc=$LASTEXITCODE"
 exit 0
