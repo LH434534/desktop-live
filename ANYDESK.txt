@@ -1,7 +1,7 @@
 ANYDESK - acesso sem Tailscale (reserva)
-data_utc       : 2026-12-11T15:36:07Z
-run            : 156
-anydesk_id     : 1158027369
+data_utc       : 2026-12-11T15:56:11Z
+run            : 157
+anydesk_id     : 353372392
 servico        : Running
 senha_definida : True (mesma senha do winuser, nao gravada aqui)
 app_android    : AnyDesk (Play Store)
