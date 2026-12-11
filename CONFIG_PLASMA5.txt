@@ -1,0 +1,12 @@
+CONFIG_PLASMA5 (persistencia entre boots) - 2026-12-11T02:21:08Z
+O workflow reinstala no proximo boot os apps listados em Perfil\REINSTALAR.txt (max 6 IDs). Apps fora da imagem base somem no proximo boot se nao estiverem aqui.
+REINSTALAR.txt gravado com 6 IDs:
+  - VideoLAN.VLC
+  - qBittorrent.qBittorrent
+  - Notepad++.Notepad++
+  - Microsoft.PowerToys
+  - Google.PlatformTools
+  - BlueStack.BlueStacks
+conteudo conferido: VideoLAN.VLC, qBittorrent.qBittorrent, Notepad++.Notepad++, Microsoft.PowerToys, Google.PlatformTools, BlueStack.BlueStacks
+A pasta Perfil entra no cofre (estado.cofre) e e restaurada no proximo boot; o workflow reinstala esses 6 apps sozinho.
+--- FIM CONFIG_PLASMA5 ---

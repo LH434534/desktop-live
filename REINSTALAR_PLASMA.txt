@@ -1,0 +1,6 @@
+VideoLAN.VLC
+qBittorrent.qBittorrent
+Notepad++.Notepad++
+Microsoft.PowerToys
+Google.PlatformTools
+BlueStack.BlueStacks
