@@ -435,6 +435,15 @@ jobs:
               "anydesk install rc=$($p.ExitCode)"
               Start-Sleep -Seconds 8
             }
+            if (-not (Test-Path $exe)) {
+              $proc = Get-Process -Name 'AnyDesk' -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($proc -and $proc.Path) { $exe = $proc.Path }
+            }
+            if (-not (Test-Path $exe)) {
+              $found = Get-ChildItem -Path 'C:\Program Files','C:\Program Files (x86)','C:\ProgramData' -Filter 'AnyDesk.exe' -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($found) { $exe = $found.FullName }
+            }
+            "anydesk exe: $exe"
             if (Test-Path $exe) {
               try { Start-Service -Name 'AnyDesk' -ErrorAction SilentlyContinue } catch {}
               Start-Sleep -Seconds 5
