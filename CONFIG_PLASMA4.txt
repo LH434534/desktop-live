@@ -1,0 +1,10 @@
+CONFIG_PLASMA4 (BlueStacks com ID correto) - 2026-12-11T02:10:52Z
+Correcao: o winget search achou o ID certo BlueStack.BlueStacks (singular). A tentativa anterior usou BlueStacks.BlueStacks e falhou por ID errado.
+--- 1) INSTALAR BlueStacks ---
+BlueStacks: OK (instalado)
+winget list BlueStack.BlueStacks: presente
+--- 2) TESTE DE ABERTURA ---
+BlueStacks exe: C:\Program Files\BlueStacks_nxt\HD-Player.exe
+BlueStacks HD-Player apos 90s: RODANDO (id 8236) - emulador abriu
+BlueStacks: processo de teste encerrado
+--- FIM CONFIG_PLASMA4 ---
