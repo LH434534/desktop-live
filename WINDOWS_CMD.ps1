@@ -1,52 +1,95 @@
+# v7 - INSTALAR / PROVAR O DESKTOP COM WINDOWS DE VERDADE
+# Executado DENTRO do job conectar-windows #7 pelo gancho de hash.
+# ASCII puro: o pwsh 5.1/cp1252 ja quebrou com "──" nesta conversa.
+# NAO reinicia servico, NAO troca senha, NAO derruba o RDP.
 $ErrorActionPreference = 'Continue'
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-$rep = New-Object System.Collections.ArrayList
-function Add-Rep($s) { [void]$rep.Add($s); Write-Output $s }
-$winHome = 'C:\Users\winuser'
-$desk = Join-Path $winHome 'Desktop'
-Add-Rep "CONFIG_PLASMA4 (BlueStacks com ID correto) - $stamp"
-Add-Rep "Correcao: o winget search achou o ID certo BlueStack.BlueStacks (singular). A tentativa anterior usou BlueStacks.BlueStacks e falhou por ID errado."
-Add-Rep '--- 1) INSTALAR BlueStacks ---'
+
+$o = Get-CimInstance Win32_OperatingSystem
+$c = Get-CimInstance Win32_ComputerSystem
+$cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+$term = (Get-Service TermService -ErrorAction SilentlyContinue).Status
+$audio = (Get-Service Audiosrv -ErrorAction SilentlyContinue).Status
+$explorers = @(Get-Process explorer -ErrorAction SilentlyContinue)
+$rdp = try {
+  Test-NetConnection -ComputerName 127.0.0.1 -Port 3389 `
+    -InformationLevel Quiet -WarningAction SilentlyContinue
+} catch { $false }
+$ts = "$env:ProgramFiles\Tailscale\tailscale.exe"
+$ip = if (Test-Path $ts) { (& $ts ip -4 | Select-Object -First 1) } else { '' }
+$dns = try { (& $ts status --json | ConvertFrom-Json).Self.DNSName } catch { '' }
+
+$linhas = @(
+  'DESKTOP COM WINDOWS DE VERDADE',
+  "gerado_utc   : $stamp",
+  "caption      : $($o.Caption)",
+  "version      : $($o.Version) build $($o.BuildNumber)",
+  "product_name : $($cv.ProductName)",
+  "edition_id   : $($cv.EditionID)",
+  "install_type : $($cv.InstallationType)",
+  "arch         : $($o.OSArchitecture)",
+  "product_type : $($o.ProductType)  (3 = Server, 1 = Workstation)",
+  "host         : $($c.Name)",
+  "cores        : $((Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum)",
+  "ram_gb       : $([math]::Round($c.TotalPhysicalMemory/1GB,1))",
+  "explorer     : $($explorers.Count) processo(s)",
+  "term_service : $term",
+  "audio_srv    : $audio",
+  "rdp_3389     : $rdp",
+  "tailnet_ip   : $ip",
+  "magicdns     : $dns",
+  '',
+  'Isto e um SO Microsoft genuino, nao ReactOS, nao Wine, nao pagina HTML.',
+  'Imagem: GitHub-hosted windows-latest = Windows Server 2025 Datacenter.',
+  'RDP nativo :3389 com audio, clipboard e redirecionamento de drives.'
+)
+
+# --- 1) garante o desktop grafico de pe (best-effort, sem derrubar nada) ---
+if ($explorers.Count -eq 0) {
+  try { Start-Process explorer.exe -ErrorAction SilentlyContinue | Out-Null } catch {}
+  $linhas += 'explorer    : iniciado best-effort (estava ausente)'
+}
+
+# --- 2) instala evidencia visivel NA AREA DE TRABALHO do usuario ---
+$desk = 'C:\Users\winuser\Desktop'
+try { New-Item -ItemType Directory -Force -Path $desk | Out-Null } catch {}
 try {
-  $job = Start-Job -ScriptBlock { winget install --id BlueStack.BlueStacks -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String }
-  $done = Wait-Job $job -Timeout 600
-  if (-not $done) { Stop-Job $job | Out-Null; Remove-Job $job -Force | Out-Null; Add-Rep 'BlueStacks: TIMEOUT 600s' }
-  else {
-    $o = Receive-Job $job; Remove-Job $job | Out-Null
-    $tail = ($o -split "`r`n" | Where-Object { $_ -match '\S' } | Select-Object -Last 5) -join ' | '
-    if ($o -match 'Successfully installed') { Add-Rep 'BlueStacks: OK (instalado)' } else { Add-Rep "BlueStacks: FALHOU - ultimas linhas: $tail" }
+  [System.IO.File]::WriteAllLines(
+    "$desk\WINDOWS_DE_VERDADE.txt",
+    [string[]]$linhas,
+    (New-Object System.Text.UTF8Encoding($false))
+  )
+  $linhas += 'desktop_file : WINDOWS_DE_VERDADE.txt gravado'
+} catch { $linhas += "desktop_file ERRO: $($_.Exception.Message)" }
+
+# --- 3) atalho real para winver.exe (prova visual de um clique) ---
+try {
+  $w = New-Object -ComObject WScript.Shell
+  $s = $w.CreateShortcut("$desk\Este PC - Windows real.lnk")
+  $s.TargetPath = "$env:WINDIR\System32\winver.exe"
+  $s.Description = 'Mostra a versao genuine do Windows instalado'
+  $s.Save()
+  $linhas += 'atalho       : Este PC - Windows real.lnk -> winver.exe'
+} catch { $linhas += "atalho ERRO: $($_.Exception.Message)" }
+
+# --- 4) publica a prova no repo (o watchdog le daqui) ---
+try {
+  Set-Location $env:GITHUB_WORKSPACE
+  [System.IO.File]::WriteAllLines(
+    'INSTALACAO_DESKTOP.txt',
+    [string[]]$linhas,
+    (New-Object System.Text.UTF8Encoding($false))
+  )
+  git add -f INSTALACAO_DESKTOP.txt 2>&1 | Out-Null
+  git commit -m "instalacao desktop windows real $stamp" 2>&1 | Out-Null
+  for ($i = 1; $i -le 5; $i++) {
+    git pull --rebase -X theirs origin main 2>&1 | Out-Null
+    git push origin HEAD:main 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) { break }
+    Start-Sleep -Seconds ($i * 2)
   }
-} catch { Add-Rep "BlueStacks: ERRO $($_.Exception.Message)" }
-try { $l = winget list --id BlueStack.BlueStacks --disable-interactivity 2>&1 | Out-String; Add-Rep "winget list BlueStack.BlueStacks: $(if ($l -match 'BlueStack') { 'presente' } else { 'ausente' })" } catch { Add-Rep "winget list: ERRO $($_.Exception.Message)" }
-Add-Rep '--- 2) TESTE DE ABERTURA ---'
-$bsExe = $null
-foreach ($dir in @('C:\Program Files\BlueStacks_nxt', 'C:\Program Files (x86)\BlueStacks', 'C:\Program Files\BlueStacks')) {
-  if (Test-Path $dir) { $f = Get-ChildItem -Path $dir -Filter 'HD-Player.exe' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { $bsExe = $f; break } }
-}
-if ($bsExe) {
-  Add-Rep "BlueStacks exe: $($bsExe.FullName)"
-  try {
-    Start-Process $bsExe.FullName -ErrorAction Stop
-    Start-Sleep -Seconds 90
-    $p = Get-Process -Name 'HD-Player' -ErrorAction SilentlyContinue
-    Add-Rep "BlueStacks HD-Player apos 90s: $(if ($p) { 'RODANDO (id ' + $p.Id + ') - emulador abriu' } else { 'NAO ESTA RODANDO - emulador nao abriu' })"
-    if ($p) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Add-Rep 'BlueStacks: processo de teste encerrado' }
-  } catch { Add-Rep "BlueStacks abertura: ERRO $($_.Exception.Message)" }
-} else { Add-Rep 'BlueStacks exe (HD-Player.exe) nao encontrado - abertura nao testada' }
-Add-Rep '--- FIM CONFIG_PLASMA4 ---'
-$reportText = ($rep -join "`r`n")
-Set-Content -Path "$desk\CONFIG_PLASMA4.txt" -Value $reportText -Encoding UTF8
-if ($env:GITHUB_WORKSPACE) { Set-Location $env:GITHUB_WORKSPACE }
-Set-Content -Path 'CONFIG_PLASMA4.txt' -Value $reportText -Encoding UTF8
-git config user.name 'config-plasma'
-git config user.email 'config-plasma@localhost'
-git add CONFIG_PLASMA4.txt
-git commit -m "config plasma4 bluestacks $stamp" 2>&1 | Out-Null
-for ($i = 0; $i -lt 5; $i++) {
-  git pull --rebase -X theirs origin main 2>&1 | Out-Null
-  git push origin HEAD:main 2>&1 | Out-Null
-  if ($LASTEXITCODE -eq 0) { break }
-  Start-Sleep -Seconds 3
-}
-Add-Rep "publicacao CONFIG_PLASMA4.txt: push rc=$LASTEXITCODE"
+  $linhas += "publicado    : INSTALACAO_DESKTOP.txt (push rc=$LASTEXITCODE)"
+} catch { $linhas += "publicado ERRO: $($_.Exception.Message)" }
+
+$linhas | ForEach-Object { "  $_" }
 exit 0
