@@ -1,27 +1,20 @@
-CAIO VISIVEL - sessao console, a que RustDesk/AnyDesk mostram
-data_utc : 2026-12-11T17:28:11Z
---- sessoes ---
- SESSIONNAME               USERNAME                 ID  STATE   TYPE        DEVICE 
- services                                            0  Disc                        
->console                   runneradmin               2  Active                      
- 31c5ce94259d4006a9e4                            65536  Listen                      
- rdp-tcp                                         65537  Listen                      
-caio pid 10892 sessao 2
-nota: winuser nao esta logado; quem entra por RDP winuser ve outra sessao vazia. RustDesk/AnyDesk mostram esta sessao console onde o Caio age.
+CAIO v4 VELOCIDADE TETO - acao 0.5-1.5s
+data_utc : 2026-12-11T17:39:06Z
+processo pid 864 sessao 2
 --- diario ---
-[2026-12-11 17:28:31] abri Bloco de Notas - Vou dar uma olhada no navegador agora.
-[2026-12-11 17:28:35] digitei no Bloco de Notas o que estou pensando
-[2026-12-11 17:28:35] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
-[2026-12-11 17:28:35] VERIFIQUEI: tela agora '*Untitled - Notepad', mudou ~50% - acao teve efeito
-[2026-12-11 17:28:39] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
-[2026-12-11 17:28:39] DECIDI: acao_digitar porque vi o Bloco de Notas, vou escrever
-[2026-12-11 17:28:39] abri Bloco de Notas - Vou dar uma olhada no navegador agora.
-[2026-12-11 17:28:43] digitei no Bloco de Notas o que estou pensando
-[2026-12-11 17:28:43] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
-[2026-12-11 17:28:43] VERIFIQUEI: tela agora '*Untitled - Notepad', mudou ~50% - acao teve efeito
-[2026-12-11 17:28:48] VI a tela: Notepad (mudou ~50% desde a ultima olhada)
-[2026-12-11 17:28:48] DECIDI: acao_digitar porque vi o Bloco de Notas, vou escrever
-[2026-12-11 17:28:48] abri Bloco de Notas - Vou dar uma olhada no navegador agora.
-[2026-12-11 17:28:51] digitei no Bloco de Notas o que estou pensando
-[2026-12-11 17:28:51] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
-[2026-12-11 17:28:51] VERIFIQUEI: tela agora '*Untitled - Notepad', mudou ~50% - acao teve efeito
+[2026-12-11 17:39:28] fechei um app meu antigo pra nao lotar a tela
+[2026-12-11 17:39:29] VI a tela: *Untitled - Notepad (mudou ~0% desde a ultima olhada)
+[2026-12-11 17:39:29] DECIDI: acao_digitar porque vi o Bloco de Notas, vou escrever
+[2026-12-11 17:39:29] abri Bloco de Notas - Vou dar uma olhada no navegador agora.
+[2026-12-11 17:39:32] digitei no Bloco de Notas o que estou pensando
+[2026-12-11 17:39:32] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
+[2026-12-11 17:39:32] VERIFIQUEI: tela agora '*Untitled - Notepad', mudou ~50% - acao teve efeito
+[2026-12-11 17:39:33] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
+[2026-12-11 17:39:33] DECIDI: acao_digitar porque vi o Bloco de Notas, vou escrever
+[2026-12-11 17:39:33] abri Bloco de Notas - Vou dar uma olhada no navegador agora.
+[2026-12-11 17:39:35] digitei no Bloco de Notas o que estou pensando
+[2026-12-11 17:39:35] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
+[2026-12-11 17:39:35] VERIFIQUEI: tela agora '*Untitled - Notepad', mudou ~50% - acao teve efeito
+[2026-12-11 17:39:36] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
+[2026-12-11 17:39:36] DECIDI: acao_digitar porque vi o Bloco de Notas, vou escrever
+[2026-12-11 17:39:36] abri Bloco de Notas - Vou dar uma olhada no navegador agora.
