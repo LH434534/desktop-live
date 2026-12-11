@@ -1,15 +1,9 @@
 ANYDESK - acesso sem Tailscale (reserva)
-data_utc       : 2026-12-11T14:39:08Z
-run            : 155
-anydesk_id     : 1782084460
+data_utc       : 2026-12-11T15:36:07Z
+run            : 156
+anydesk_id     : 1158027369
 servico        : Running
-processos      : 2
-senha_definida : True (senha informada no chat, nao gravada aqui)
+senha_definida : True (mesma senha do winuser, nao gravada aqui)
 app_android    : AnyDesk (Play Store)
 como_conectar  : abrir o app, digitar o anydesk_id acima, conectar, digitar a senha
 nota           : o ID muda a cada boot; a versao atual e sempre a deste arquivo
---- log ---
-servico PathName: "C:\Program\AnyDesk.exe" --service estado=Running
-exe via processo: C:\Program\AnyDesk.exe
-set-password rc=0 out=
-final servico=Running processos=2 id=1782084460 exe=C:\Program\AnyDesk.exe
