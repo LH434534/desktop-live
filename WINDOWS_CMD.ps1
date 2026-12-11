@@ -1,95 +1,158 @@
-# v7 - INSTALAR / PROVAR O DESKTOP COM WINDOWS DE VERDADE
-# Executado DENTRO do job conectar-windows #7 pelo gancho de hash.
-# ASCII puro: o pwsh 5.1/cp1252 ja quebrou com "──" nesta conversa.
-# NAO reinicia servico, NAO troca senha, NAO derruba o RDP.
+# IA-Vigia - instalador na sessao atual do Windows plasma (best-effort)
+# ASCII puro. Nao reinicia, nao mexe em Tailscale/RDP/RustDesk/senha/secrets.
 $ErrorActionPreference = 'Continue'
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+$rep = New-Object System.Collections.ArrayList
+function Add-Rep($s) { [void]$rep.Add($s); Write-Output $s }
+$winHome = 'C:\Users\winuser'
+$base = Join-Path $winHome 'Documents\IA-Vigia'
+$venvDir = Join-Path $winHome 'IA-Vigia\venv'
+New-Item -ItemType Directory -Force -Path $base | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $winHome 'IA-Vigia') | Out-Null
+Add-Rep "IA_VIGIA - implantacao $stamp run $env:GITHUB_RUN_NUMBER"
 
-$o = Get-CimInstance Win32_OperatingSystem
-$c = Get-CimInstance Win32_ComputerSystem
-$cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-$term = (Get-Service TermService -ErrorAction SilentlyContinue).Status
-$audio = (Get-Service Audiosrv -ErrorAction SilentlyContinue).Status
-$explorers = @(Get-Process explorer -ErrorAction SilentlyContinue)
-$rdp = try {
-  Test-NetConnection -ComputerName 127.0.0.1 -Port 3389 `
-    -InformationLevel Quiet -WarningAction SilentlyContinue
-} catch { $false }
-$ts = "$env:ProgramFiles\Tailscale\tailscale.exe"
-$ip = if (Test-Path $ts) { (& $ts ip -4 | Select-Object -First 1) } else { '' }
-$dns = try { (& $ts status --json | ConvertFrom-Json).Self.DNSName } catch { '' }
+# 1) grava vigia.py (base64 embutido)
+$b64 = @(
+'IyBJQS1WaWdpYSAtIHZpZ2lhIGF1dG9ub21vIGRvIFdpbmRvd3MgcGxhc21hCiMgQ2FtYWRhIHJhcGlkYSBkZXRlcm1pbmlzdGljYSAoYWxsb3dsaXN0IGZpeGEpICsgY2FtYWRhIElBIHNvIGRpYWdub3N0aWNhCiMgZSBlc2NvbGhlIHVtYSBhY2FvIGRhIGFsbG93bGlzdC4gTnVuY2EgZXhlY3V0YSBjb21hbmRvIHZpbmRvIGRhIElBLgppbXBvcnQgYXJncGFyc2UsIGN0eXBlcywganNvbiwgb3MsIHNodXRpbCwgc29ja2V0LCBzdWJwcm9jZXNzLCBzeXMKaW1wb3J0IHRocmVhZGluZywgdGltZSwgdXJsbGliLnBhcnNlLCB1cmxsaWIucmVxdWVzdApmcm9tIGRhdGV0aW1lIGltcG9ydCBkYXRldGltZSwgdGltZXpvbmUKCkJBU0UgPSBvcy5wYXRoLmpvaW4ob3MucGF0aC5leHBhbmR1c2VyKCJ+IiksICJEb2N1bWVudHMiLCAiSUEtVmlnaWEiKQojIE5vIFdpbmRvd3MgcGxhc21hIG8gZG9ubyBlIHdpbnVzZXIsIG1lc21vIHNlIG8gcHJvY2Vzc28gcm9kYXIgY29tbyBydW5uZXIKaWYgb3MubmFtZSA9PSAibnQiIGFuZCBvcy5wYXRoLmlzZGlyKHIiQzpcVXNlcnNcd2ludXNlciIpOgogICAgQkFTRSA9IHIiQzpcVXNlcnNcd2ludXNlclxEb2N1bWVudHNcSUEtVmlnaWEiCkxPRyA9IG9zLnBhdGguam9pbihCQVNFLCAiSUFfVklHSUEubG9nIikKU1RBVFVTID0gb3MucGF0aC5qb2luKEJBU0UsICJJQV9WSUdJQV9TVEFUVVMudHh0IikKTE9PUF9TID0gMTIKQUlfTUlOX0lOVEVSVkFMID0gNjAwClNFUlZJQ0VTID0gWyJUZXJtU2VydmljZSIsICJUYWlsc2NhbGUiLCAiUnVzdERlc2siLCAiQXVkaW9zcnYiXQpUT0tFTlMgPSBbIlJFU1RBUlRfVEVSTVNFUlZJQ0UiLCAiUkVTVEFSVF9UQUlMU0NBTEUiLCAiUkVTVEFSVF9SVVNUREVTSyIsCiAgICAgICAgICAiUkVTVEFSVF9BVURJT1NSViIsICJTVEFSVF9FWFBMT1JFUiIsICJDTEVBTl9URU1QIiwgIk5PTkUiXQpHNEZfTU9ERUxTID0gWyJkZWVwc2Vlay12MyIsICJsbGFtYS0zLjMtNzBiIiwgImF1dG8iLCAiZ3B0LTRvLW1pbmkiXQoKZGVmIG5vdygpOgogICAgcmV0dXJuIGRhdGV0aW1lLm5vdyh0aW1lem9uZS51dGMpLnN0cmZ0aW1lKCIlWS0lbS0lZFQlSDolTTolU1oiKQoKZGVmIGxvZyhtc2cpOgogICAgbGluZSA9ICIlcyAlcyIgJSAobm93KCksIG1zZykKICAgIHRyeToKICAgICAgICBvcy5tYWtlZGlycyhCQVNFLCBleGlzdF9vaz1UcnVlKQogICAgICAgIGlmIG9zLnBhdGguZXhpc3RzKExPRykgYW5kIG9zLnBhdGguZ2V0c2l6ZShMT0cpID4gMl8wMDBfMDAwOgogICAgICAgICAgICBvcy5yZXBsYWNlKExPRywgTE9HICsgIi5vbGQiKQogICAgICAgIHdpdGggb3BlbihMT0csICJhIiwgZW5jb2Rpbmc9InV0Zi04IikgYXMgZjoKICAgICAgICAgICAgZi53cml0ZShsaW5lICsgIlxuIikKICAgIGV4Y2VwdCBFeGNlcHRpb246CiAgICAgICAgcGFzcwogICAgcHJpbnQobGluZSwgZmx1c2g9VHJ1ZSkKCmRlZiBydW5fY21kKGFyZ3MsIHRpbWVvdXQ9MzApOgogICAgdHJ5OgogICAgICAgIHAgPSBzdWJwcm9jZXNzLnJ1bihhcmdzLCBjYXB0dXJlX291dHB1dD1UcnVlLCB0ZXh0PVRydWUsCiAgICAgICAgICAgICAgICAgICAgICAgICAgIHRpbWVvdXQ9dGltZW91dCwgY3JlYXRpb25mbGFncz0weDA4MDAwMDAwIGlmIG9zLm5hbWUgPT0gIm50IiBlbHNlIDApCiAgICAgICAgcmV0dXJuIHAucmV0dXJuY29kZSwgKHAuc3Rkb3V0IG9yICIiKSArIChwLnN0ZGVyciBvciAiIikKICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICByZXR1cm4gLTEsICIlczogJXMiICUgKHR5cGUoZSkuX19uYW1lX18sIGUpCgpkZWYgc2VydmljZV9zdGF0dXMobmFtZSk6CiAgICByYywgb3V0ID0gcnVuX2NtZChbInNjLmV4ZSIsICJxdWVyeSIsIG5hbWVdLCB0aW1lb3V0PTE1KQogICAgaWYgcmMgIT0gMDoKICAgICAgICByZXR1cm4gImF1c2VudGUiCiAgICBmb3IgbGluZSBpbiBvdXQuc3BsaXRsaW5lcygpOgogICAgICAgIGlmICJTVEFURSIgaW4gbGluZToKICAgICAgICAgICAgaWYgIlJVTk5JTkciIGluIGxpbmU6CiAgICAgICAgICAgICAgICByZXR1cm4gIlJ1bm5pbmciCiAgICAgICAgICAgIGlmICJTVE9QUEVEIiBpbiBsaW5lOgogICAgICAgICAgICAgICAgcmV0dXJuICJTdG9wcGVkIgogICAgICAgICAgICByZXR1cm4gbGluZS5zdHJpcCgpCiAgICByZXR1cm4gImRlc2NvbmhlY2lkbyIKCmRlZiBzdGFydF9zZXJ2aWNlKG5hbWUpOgogICAgaWYgbmFtZSBub3QgaW4gU0VSVklDRVM6CiAgICAgICAgcmV0dXJuIEZh',
+'bHNlLCAiZm9yYSBkYSBhbGxvd2xpc3QiCiAgICByYywgb3V0ID0gcnVuX2NtZChbInBvd2Vyc2hlbGwiLCAiLU5vUHJvZmlsZSIsICItQ29tbWFuZCIsCiAgICAgICAgICAgICAgICAgICAgICAgIlN0YXJ0LVNlcnZpY2UgLU5hbWUgJXMgLUVycm9yQWN0aW9uIFN0b3AiICUgbmFtZV0sIHRpbWVvdXQ9NDApCiAgICB0aW1lLnNsZWVwKDIpCiAgICBzdCA9IHNlcnZpY2Vfc3RhdHVzKG5hbWUpCiAgICByZXR1cm4gc3QgPT0gIlJ1bm5pbmciLCAicmM9JXMgc3RhdHVzPSVzICVzIiAlIChyYywgc3QsIG91dC5zdHJpcCgpWzoxNjBdKQoKZGVmIHJlc3RhcnRfc2VydmljZShuYW1lKToKICAgIGlmIG5hbWUgbm90IGluIFNFUlZJQ0VTOgogICAgICAgIHJldHVybiBGYWxzZSwgImZvcmEgZGEgYWxsb3dsaXN0IgogICAgaWYgc2VydmljZV9zdGF0dXMobmFtZSkgIT0gIlJ1bm5pbmciOgogICAgICAgIHJldHVybiBzdGFydF9zZXJ2aWNlKG5hbWUpCiAgICByYywgb3V0ID0gcnVuX2NtZChbInBvd2Vyc2hlbGwiLCAiLU5vUHJvZmlsZSIsICItQ29tbWFuZCIsCiAgICAgICAgICAgICAgICAgICAgICAgIlJlc3RhcnQtU2VydmljZSAtTmFtZSAlcyAtRm9yY2UgLUVycm9yQWN0aW9uIFN0b3AiICUgbmFtZV0sIHRpbWVvdXQ9NjApCiAgICB0aW1lLnNsZWVwKDMpCiAgICBzdCA9IHNlcnZpY2Vfc3RhdHVzKG5hbWUpCiAgICByZXR1cm4gc3QgPT0gIlJ1bm5pbmciLCAicmM9JXMgc3RhdHVzPSVzICVzIiAlIChyYywgc3QsIG91dC5zdHJpcCgpWzoxNjBdKQoKZGVmIGV4cGxvcmVyX3J1bm5pbmcoKToKICAgIHJjLCBvdXQgPSBydW5fY21kKFsidGFza2xpc3QiLCAiL0ZJIiwgIklNQUdFTkFNRSBlcSBleHBsb3Jlci5leGUiLCAiL05IIl0sIHRpbWVvdXQ9MTUpCiAgICByZXR1cm4gImV4cGxvcmVyLmV4ZSIgaW4gb3V0Lmxvd2VyKCkKCmRlZiBzdGFydF9leHBsb3JlcigpOgogICAgdHJ5OgogICAgICAgIHN1YnByb2Nlc3MuUG9wZW4oWyJleHBsb3Jlci5leGUiXSwgY3JlYXRpb25mbGFncz0weDA4MDAwMDAwIGlmIG9zLm5hbWUgPT0gIm50IiBlbHNlIDApCiAgICAgICAgdGltZS5zbGVlcCgzKQogICAgICAgIHJldHVybiBleHBsb3Jlcl9ydW5uaW5nKCksICJleHBsb3JlciBpbmljaWFkbyIKICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICByZXR1cm4gRmFsc2UsICIlczogJXMiICUgKHR5cGUoZSkuX19uYW1lX18sIGUpCgpkZWYgY2xlYW5fdGVtcCgpOgogICAgZnJlZWQgPSAwCiAgICBmb3Igcm9vdCBpbiBbb3MuZW52aXJvbi5nZXQoIlRFTVAiLCAiIiksIHIiQzpcVXNlcnNcd2ludXNlclxBcHBEYXRhXExvY2FsXFRlbXAiXToKICAgICAgICBpZiBub3Qgcm9vdCBvciBub3Qgb3MucGF0aC5pc2Rpcihyb290KToKICAgICAgICAgICAgY29udGludWUKICAgICAgICBmb3IgbmFtZSBpbiBvcy5saXN0ZGlyKHJvb3QpOgogICAgICAgICAgICBwYXRoID0gb3MucGF0aC5qb2luKHJvb3QsIG5hbWUpCiAgICAgICAgICAgIHRyeToKICAgICAgICAgICAgICAgIGlmIG9zLnBhdGguaXNkaXIocGF0aCkgYW5kIG5vdCBvcy5wYXRoLmlzbGluayhwYXRoKToKICAgICAgICAgICAgICAgICAgICBzaXplID0gc3VtKG9zLnBhdGguZ2V0c2l6ZShvcy5wYXRoLmpvaW4oZCwgZikpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBmb3IgZCwgXywgZnMgaW4gb3Mud2FsayhwYXRoKSBmb3IgZiBpbiBmcykKICAgICAgICAgICAgICAgICAgICBzaHV0aWwucm10cmVlKHBhdGgsIGlnbm9yZV9lcnJvcnM9VHJ1ZSkKICAgICAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICAgICAgc2l6ZSA9IG9zLnBhdGguZ2V0c2l6ZShwYXRoKQogICAgICAgICAgICAgICAgICAgIG9zLnJlbW92ZShwYXRoKQogICAgICAgICAgICAgICAgZnJlZWQgKz0gc2l6ZQogICAgICAgICAgICBleGNlcHQgRXhjZXB0aW9uOgogICAgICAgICAgICAgICAgcGFzcwogICAgcmV0dXJuIFRydWUsICJ0ZW1wIGxpbXBvLCB+JWQgTUIgcmVtb3ZpZG9zIiAlIChmcmVlZCAvLyAxXzAwMF8wMDApCgpkZWYgcG9ydF9vcGVuKHBvcnQpOgogICAgdHJ5OgogICAgICAgIHdpdGggc29ja2V0LmNyZWF0ZV9jb25uZWN0aW9uKCgiMTI3LjAuMC4xIiwgcG9ydCksIHRpbWVvdXQ9Myk6CiAgICAgICAgICAgIHJldHVybiBUcnVlCiAgICBleGNlcHQgRXhjZXB0aW9uOgogICAgICAgIHJldHVybiBGYWxzZQoKZGVmIHJhbV9mcmVlX21iKCk6CiAgICBpZiBvcy5uYW1lICE9ICJudCI6CiAgICAgICAgcmV0dXJu',
+'IC0xCiAgICBjbGFzcyBNUyhjdHlwZXMuU3RydWN0dXJlKToKICAgICAgICBfZmllbGRzXyA9IFsoImR3TGVuZ3RoIiwgY3R5cGVzLmNfdWxvbmcpLCAoImR3TWVtb3J5TG9hZCIsIGN0eXBlcy5jX3Vsb25nKSwKICAgICAgICAgICAgICAgICAgICAoInVsbFRvdGFsUGh5cyIsIGN0eXBlcy5jX3Vsb25nbG9uZyksICgidWxsQXZhaWxQaHlzIiwgY3R5cGVzLmNfdWxvbmdsb25nKSwKICAgICAgICAgICAgICAgICAgICAoInVsbFRvdGFsUGFnZUZpbGUiLCBjdHlwZXMuY191bG9uZ2xvbmcpLCAoInVsbEF2YWlsUGFnZUZpbGUiLCBjdHlwZXMuY191bG9uZ2xvbmcpLAogICAgICAgICAgICAgICAgICAgICgidWxsVG90YWxWaXJ0dWFsIiwgY3R5cGVzLmNfdWxvbmdsb25nKSwgKCJ1bGxBdmFpbFZpcnR1YWwiLCBjdHlwZXMuY191bG9uZ2xvbmcpLAogICAgICAgICAgICAgICAgICAgICgidWxsQXZhaWxFeHRlbmRlZFZpcnR1YWwiLCBjdHlwZXMuY191bG9uZ2xvbmcpXQogICAgbXMgPSBNUygpOyBtcy5kd0xlbmd0aCA9IGN0eXBlcy5zaXplb2YoTVMpCiAgICBpZiBjdHlwZXMud2luZGxsLmtlcm5lbDMyLkdsb2JhbE1lbW9yeVN0YXR1c0V4KGN0eXBlcy5ieXJlZihtcykpOgogICAgICAgIHJldHVybiBpbnQobXMudWxsQXZhaWxQaHlzIC8vIDFfMDAwXzAwMCkKICAgIHJldHVybiAtMQoKZGVmIGNvbGxlY3RfY2hlY2tzKHdvcmtzcGFjZT0iIik6CiAgICBjaGVja3MgPSB7fQogICAgZm9yIHN2YyBpbiBTRVJWSUNFUzoKICAgICAgICBjaGVja3Nbc3ZjXSA9IHNlcnZpY2Vfc3RhdHVzKHN2YykKICAgIGNoZWNrc1sicmRwXzMzODkiXSA9IHBvcnRfb3BlbigzMzg5KQogICAgY2hlY2tzWyJleHBsb3JlciJdID0gZXhwbG9yZXJfcnVubmluZygpCiAgICB0cnk6CiAgICAgICAgZHUgPSBzaHV0aWwuZGlza191c2FnZSgiQzpcXCIgaWYgb3MubmFtZSA9PSAibnQiIGVsc2UgIi8iKQogICAgICAgIGNoZWNrc1siZGlzY29fbGl2cmVfZ2IiXSA9IHJvdW5kKGR1LmZyZWUgLyAxZTksIDIpCiAgICBleGNlcHQgRXhjZXB0aW9uOgogICAgICAgIGNoZWNrc1siZGlzY29fbGl2cmVfZ2IiXSA9IC0xCiAgICBjaGVja3NbInJhbV9saXZyZV9tYiJdID0gcmFtX2ZyZWVfbWIoKQogICAgY2hlY2tzWyJoZWFydGJlYXQiXSA9ICJzZW0gd29ya3NwYWNlIgogICAgaWYgd29ya3NwYWNlOgogICAgICAgIGhiID0gb3MucGF0aC5qb2luKHdvcmtzcGFjZSwgIldJTkRPV1NfSEVBUlRCRUFULnR4dCIpCiAgICAgICAgaWYgb3MucGF0aC5leGlzdHMoaGIpOgogICAgICAgICAgICBhZ2UgPSBpbnQodGltZS50aW1lKCkgLSBvcy5wYXRoLmdldG10aW1lKGhiKSkKICAgICAgICAgICAgY2hlY2tzWyJoZWFydGJlYXQiXSA9ICJpZGFkZSAlZHMiICUgYWdlCiAgICAgICAgICAgIGNoZWNrc1siaGVhcnRiZWF0X2lkYWRlX3MiXSA9IGFnZQogICAgICAgIGVsc2U6CiAgICAgICAgICAgIGNoZWNrc1siaGVhcnRiZWF0Il0gPSAiYXJxdWl2byBhdXNlbnRlIgogICAgcmV0dXJuIGNoZWNrcwoKZGVmIGV2ZW50X3N1bW1hcnkoKToKICAgIHJjLCBvdXQgPSBydW5fY21kKFsicG93ZXJzaGVsbCIsICItTm9Qcm9maWxlIiwgIi1Db21tYW5kIiwKICAgICAgICAiR2V0LVdpbkV2ZW50IC1GaWx0ZXJIYXNodGFibGUgQHtMb2dOYW1lPSdTeXN0ZW0nLCdBcHBsaWNhdGlvbic7TGV2ZWw9MiwzfSAiCiAgICAgICAgIi1NYXhFdmVudHMgOCAtRXJyb3JBY3Rpb24gU2lsZW50bHlDb250aW51ZSB8ICIKICAgICAgICAiRm9yRWFjaC1PYmplY3QgeyBcIiQoJF8uTG9nTmFtZSkgJCgkXy5JZCkgJCgkXy5Qcm92aWRlck5hbWUpICQoJF8uTWVzc2FnZS5TdWJzdHJpbmcoMCxbTWF0aF06Ok1pbigxMjAsJF8uTWVzc2FnZS5MZW5ndGgpKSlcIiB9Il0sCiAgICAgICAgdGltZW91dD0zMCkKICAgIHJldHVybiBvdXQuc3RyaXAoKVs6MTUwMF0gaWYgb3V0LnN0cmlwKCkgZWxzZSAiKHNlbSBldmVudG9zIGRlIGVycm8gcmVjZW50ZXMpIgoKIyAtLS0tLS0tLS0tIGNhbWFkYSBJQTogc28gZGlhZ25vc3RpY28sIGVzY29saGEgZW0gYWxsb3dsaXN0IC0tLS0tLS0tLS0KZGVmIGxhbmVfcG9sbGluYXRpb25zKHByb21wdCk6CiAgICB1cmwgPSAiaHR0cHM6Ly90ZXh0LnBvbGxpbmF0aW9ucy5haS8iICsgdXJsbGliLnBhcnNlLnF1b3RlKHByb21wdFs6MTUwMF0pCiAgICByZXEgPSB1cmxsaWIucmVxdWVzdC5SZXF1ZXN0KHVybCwgaGVhZGVycz17IlVzZXItQWdlbnQiOiAiSUEtVmlnaWEifSkKICAgIHdpdGggdXJsbGliLnJlcXVl',
+'c3QudXJsb3BlbihyZXEsIHRpbWVvdXQ9MjUpIGFzIHJlc3A6CiAgICAgICAgcmV0dXJuIHJlc3AucmVhZCgpLmRlY29kZSgidXRmLTgiLCAicmVwbGFjZSIpLnN0cmlwKCkKCmRlZiBsYW5lX2c0Zihtb2RlbCwgcHJvbXB0KToKICAgIGZyb20gZzRmLmNsaWVudCBpbXBvcnQgQ2xpZW50CiAgICBjbGllbnQgPSBDbGllbnQoKQogICAgcmVzcCA9IGNsaWVudC5jaGF0LmNvbXBsZXRpb25zLmNyZWF0ZSgKICAgICAgICBtb2RlbD1tb2RlbCwgbWVzc2FnZXM9W3sicm9sZSI6ICJ1c2VyIiwgImNvbnRlbnQiOiBwcm9tcHR9XSkKICAgIHJldHVybiAocmVzcC5jaG9pY2VzWzBdLm1lc3NhZ2UuY29udGVudCBvciAiIikuc3RyaXAoKQoKZGVmIGxhbmVzKCk6CiAgICByZXR1cm4gWygiZzRmOiIgKyBtLCAobGFtYmRhIG09bTogbGFuZV9nNGYobSwgUFJPTVBUX0hPTERFUlswXSkpKSBmb3IgbSBpbiBHNEZfTU9ERUxTXSArIFwKICAgICAgICAgICBbKCJwb2xsaW5hdGlvbnMiLCBsYW1iZGE6IGxhbmVfcG9sbGluYXRpb25zKFBST01QVF9IT0xERVJbMF0pKV0KClBST01QVF9IT0xERVIgPSBbIiJdCgpkZWYgcXVlcnlfbGFuZXMocHJvbXB0LCB0aW1lb3V0PTQwKToKICAgICIiIkNvbnN1bHRhIGxhbmVzIGVtIHBhcmFsZWxvOyBkZXZvbHZlIChyZXN1bHRhZG9zLCBwcmltZWlybyB0b2tlbiB2YWxpZG8pLiIiIgogICAgUFJPTVBUX0hPTERFUlswXSA9IHByb21wdAogICAgcmVzdWx0cyA9IHt9CiAgICBkZWYgd29ya2VyKG5hbWUsIGZuKToKICAgICAgICB0MCA9IHRpbWUudGltZSgpCiAgICAgICAgdHJ5OgogICAgICAgICAgICB0ZXh0ID0gZm4oKQogICAgICAgICAgICByZXN1bHRzW25hbWVdID0geyJvayI6IGJvb2wodGV4dCksICJlbGFwc2VkIjogcm91bmQodGltZS50aW1lKCkgLSB0MCwgMSksCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgInRleHQiOiB0ZXh0WzozMDBdfQogICAgICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICAgICAgcmVzdWx0c1tuYW1lXSA9IHsib2siOiBGYWxzZSwgImVsYXBzZWQiOiByb3VuZCh0aW1lLnRpbWUoKSAtIHQwLCAxKSwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAiZXJyb3IiOiAiJXM6ICVzIiAlICh0eXBlKGUpLl9fbmFtZV9fLCBzdHIoZSlbOjIyMF0pfQogICAgdGhyZWFkcyA9IFt0aHJlYWRpbmcuVGhyZWFkKHRhcmdldD13b3JrZXIsIGFyZ3M9KG4sIGYpLCBkYWVtb249VHJ1ZSkKICAgICAgICAgICAgICAgZm9yIG4sIGYgaW4gbGFuZXMoKV0KICAgIGZvciB0IGluIHRocmVhZHM6CiAgICAgICAgdC5zdGFydCgpCiAgICBkZWFkbGluZSA9IHRpbWUudGltZSgpICsgdGltZW91dAogICAgY2hvc2VuID0gTm9uZQogICAgd2hpbGUgdGltZS50aW1lKCkgPCBkZWFkbGluZToKICAgICAgICBmb3IgbmFtZSwgciBpbiBsaXN0KHJlc3VsdHMuaXRlbXMoKSk6CiAgICAgICAgICAgIGlmIHIuZ2V0KCJvayIpOgogICAgICAgICAgICAgICAgdXAgPSByWyJ0ZXh0Il0udXBwZXIoKQogICAgICAgICAgICAgICAgZm9yIHRvayBpbiBUT0tFTlM6CiAgICAgICAgICAgICAgICAgICAgaWYgdG9rIGluIHVwOgogICAgICAgICAgICAgICAgICAgICAgICBjaG9zZW4gPSAobmFtZSwgdG9rKQogICAgICAgICAgICAgICAgICAgICAgICBicmVhawogICAgICAgICAgICBpZiBjaG9zZW46CiAgICAgICAgICAgICAgICBicmVhawogICAgICAgIGlmIGNob3NlbiBvciBsZW4ocmVzdWx0cykgPj0gbGVuKHRocmVhZHMpOgogICAgICAgICAgICBicmVhawogICAgICAgIHRpbWUuc2xlZXAoMC41KQogICAgIyBkYSB1bWEgY2hhbmNlIGN1cnRhIHBhcmEgYXMgb3V0cmFzIHRlcm1pbmFyZW0gZSBlbnRyYXJlbSBubyBsb2cKICAgIGZvciB0IGluIHRocmVhZHM6CiAgICAgICAgdC5qb2luKHRpbWVvdXQ9bWF4KDAsIG1pbigzLCBkZWFkbGluZSAtIHRpbWUudGltZSgpKSkpCiAgICByZXR1cm4gcmVzdWx0cywgY2hvc2VuCgpkZWYgdGVzdF9sYW5lcygpOgogICAgcHJvbXB0ID0gIlJlc3BvbmRhIGFwZW5hcyBjb20gYSBwYWxhdnJhIE9LIgogICAgUFJPTVBUX0hPTERFUlswXSA9IHByb21wdAogICAgcmVzdWx0cyA9IHt9CiAgICBkZWYgd29ya2VyKG5hbWUsIGZuKToKICAgICAgICB0MCA9IHRpbWUudGltZSgpCiAgICAgICAgdHJ5OgogICAgICAgICAgICB0ZXh0ID0gZm4oKQogICAgICAgICAgICByZXN1bHRzW25hbWVdID0geyJvayI6IGJvb2wodGV4dCksICJlbGFwc2VkIjogcm91bmQodGltZS50aW1lKCkgLSB0MCwgMSks',
+'CiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgInRleHQiOiB0ZXh0WzoyMDBdfQogICAgICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICAgICAgcmVzdWx0c1tuYW1lXSA9IHsib2siOiBGYWxzZSwgImVsYXBzZWQiOiByb3VuZCh0aW1lLnRpbWUoKSAtIHQwLCAxKSwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAiZXJyb3IiOiAiJXM6ICVzIiAlICh0eXBlKGUpLl9fbmFtZV9fLCBzdHIoZSlbOjI2MF0pfQogICAgdGhyZWFkcyA9IFt0aHJlYWRpbmcuVGhyZWFkKHRhcmdldD13b3JrZXIsIGFyZ3M9KG4sIGYpLCBkYWVtb249VHJ1ZSkKICAgICAgICAgICAgICAgZm9yIG4sIGYgaW4gbGFuZXMoKV0KICAgIGZvciB0IGluIHRocmVhZHM6CiAgICAgICAgdC5zdGFydCgpCiAgICBmb3IgdCBpbiB0aHJlYWRzOgogICAgICAgIHQuam9pbih0aW1lb3V0PTYwKQogICAgZm9yIG5hbWUsIF8gaW4gbGFuZXMoKToKICAgICAgICByID0gcmVzdWx0cy5nZXQobmFtZSwgeyJvayI6IEZhbHNlLCAiZXJyb3IiOiAidGltZW91dCA2MHMifSkKICAgICAgICBpZiByWyJvayJdOgogICAgICAgICAgICBsb2coIkxBTkUgJXMgT0sgZW0gJXNzOiAlcyIgJSAobmFtZSwgclsiZWxhcHNlZCJdLCByWyJ0ZXh0Il1bOjgwXSkpCiAgICAgICAgZWxzZToKICAgICAgICAgICAgbG9nKCJMQU5FICVzIEZBTEhPVSBlbSAlc3M6ICVzIiAlIChuYW1lLCByLmdldCgiZWxhcHNlZCIsICI/IiksIHIuZ2V0KCJlcnJvciIsICIiKSkpCiAgICB0cnk6CiAgICAgICAgb3MubWFrZWRpcnMoQkFTRSwgZXhpc3Rfb2s9VHJ1ZSkKICAgICAgICB3aXRoIG9wZW4ob3MucGF0aC5qb2luKEJBU0UsICJsYW5lcy5qc29uIiksICJ3IiwgZW5jb2Rpbmc9InV0Zi04IikgYXMgZjoKICAgICAgICAgICAganNvbi5kdW1wKHJlc3VsdHMsIGYsIGVuc3VyZV9hc2NpaT1GYWxzZSwgaW5kZW50PTEpCiAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICAgICAgbG9nKCJsYW5lcy5qc29uIGVycm86ICVzIiAlIGUpCiAgICByZXR1cm4gcmVzdWx0cwoKQUNUSU9OUyA9IHsKICAgICJSRVNUQVJUX1RFUk1TRVJWSUNFIjogbGFtYmRhOiByZXN0YXJ0X3NlcnZpY2UoIlRlcm1TZXJ2aWNlIiksCiAgICAiUkVTVEFSVF9UQUlMU0NBTEUiOiBsYW1iZGE6IHJlc3RhcnRfc2VydmljZSgiVGFpbHNjYWxlIiksCiAgICAiUkVTVEFSVF9SVVNUREVTSyI6IGxhbWJkYTogcmVzdGFydF9zZXJ2aWNlKCJSdXN0RGVzayIpLAogICAgIlJFU1RBUlRfQVVESU9TUlYiOiBsYW1iZGE6IHJlc3RhcnRfc2VydmljZSgiQXVkaW9zcnYiKSwKICAgICJTVEFSVF9FWFBMT1JFUiI6IHN0YXJ0X2V4cGxvcmVyLAogICAgIkNMRUFOX1RFTVAiOiBjbGVhbl90ZW1wLAogICAgIk5PTkUiOiBsYW1iZGE6IChUcnVlLCAibmVuaHVtYSBhY2FvIHNlZ3VyYSIpLAp9CgpkZWYgY29uc3VsdF9haShpc3N1ZSwgY2hlY2tzKToKICAgIHN1bW1hcnkgPSBqc29uLmR1bXBzKGNoZWNrcywgZW5zdXJlX2FzY2lpPUZhbHNlKQogICAgcHJvbXB0ID0gKAogICAgICAgICJWb2NlIGUgdW0gZGlhZ25vc3RpY28gZGUgV2luZG93cy4gUHJvYmxlbWE6ICVzLiBFc3RhZG86ICVzLiAiCiAgICAgICAgIkVycm9zIHJlY2VudGVzOiAlcy4gRXNjb2xoYSBFWEFUQU1FTlRFIFVNQSBhY2FvIGRlc3RhIGxpc3RhIGUgcmVzcG9uZGEgIgogICAgICAgICJTTyBjb20gbyB0b2tlbiwgbmFkYSBtYWlzOiAlcy4gU2UgbmVuaHVtYSBmb3Igc2VndXJhLCByZXNwb25kYSBOT05FLiIKICAgICAgICAlIChpc3N1ZSwgc3VtbWFyeSwgZXZlbnRfc3VtbWFyeSgpLCAiLCAiLmpvaW4oVE9LRU5TKSkpCiAgICBsb2coIklBIGNvbnN1bHRhZGEgcG9yOiAlcyIgJSBpc3N1ZSkKICAgIHJlc3VsdHMsIGNob3NlbiA9IHF1ZXJ5X2xhbmVzKHByb21wdCwgdGltZW91dD00MCkKICAgIGZvciBuYW1lLCByIGluIHJlc3VsdHMuaXRlbXMoKToKICAgICAgICBsb2coIklBIGxhbmUgJXM6ICVzIiAlIChuYW1lLCAoInJlc3BvbmRldTogIiArIHJbInRleHQiXVs6MTAwXSkgaWYgclsib2siXQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVsc2UgImZhbGhvdTogIiArIHIuZ2V0KCJlcnJvciIsICIiKVs6MTgwXSkpCiAgICBpZiBub3QgY2hvc2VuOgogICAgICAgIGxvZygiSUE6IG5lbmh1bWEgbGFuZSBkZXUgdG9rZW4gdmFsaWRvLCBuZW5odW1hIGFjYW8gZXhlY3V0YWRhIikKICAgICAgICByZXR1cm4gTm9uZQogICAgbGFuZSwgdG9rZW4gPSBjaG9zZW4KICAgIGxvZygi',
+'SUEgbGFuZSAlcyBlc2NvbGhldSAlcyAoYWxsb3dsaXN0KSIgJSAobGFuZSwgdG9rZW4pKQogICAgb2ssIGRldGFpbCA9IEFDVElPTlNbdG9rZW5dKCkKICAgIGxvZygiSUEgYWNhbyAlcyBleGVjdXRhZGEgb2s9JXMgJXMiICUgKHRva2VuLCBvaywgZGV0YWlsKSkKICAgIHJldHVybiB0b2tlbgoKZGVmIHdyaXRlX3N0YXR1cyhjaGVja3MsIGxhc3RfYWN0aW9uLCBsYXN0X2FpKToKICAgIHRyeToKICAgICAgICBvcy5tYWtlZGlycyhCQVNFLCBleGlzdF9vaz1UcnVlKQogICAgICAgIGxpbmVzID0gWyJJQV9WSUdJQSAtIHZpZ2lhIGF1dG9ub21vIGRvIFdpbmRvd3MgcGxhc21hIiwKICAgICAgICAgICAgICAgICAiYXR1YWxpemFkb191dGMgOiAlcyIgJSBub3coKSwKICAgICAgICAgICAgICAgICAicGlkICAgICAgICAgICAgOiAlZCIgJSBvcy5nZXRwaWQoKSwKICAgICAgICAgICAgICAgICAiY2hlY2tzICAgICAgICAgOiAlcyIgJSBqc29uLmR1bXBzKGNoZWNrcywgZW5zdXJlX2FzY2lpPUZhbHNlKSwKICAgICAgICAgICAgICAgICAidWx0aW1hX2FjYW8gICAgOiAlcyIgJSBsYXN0X2FjdGlvbiwKICAgICAgICAgICAgICAgICAidWx0aW1hX2lhICAgICAgOiAlcyIgJSBsYXN0X2FpLAogICAgICAgICAgICAgICAgICJsb2cgICAgICAgICAgICA6IEM6XFxVc2Vyc1xcd2ludXNlclxcRG9jdW1lbnRzXFxJQS1WaWdpYVxcSUFfVklHSUEubG9nIl0KICAgICAgICB3aXRoIG9wZW4oU1RBVFVTLCAidyIsIGVuY29kaW5nPSJ1dGYtOCIpIGFzIGY6CiAgICAgICAgICAgIGYud3JpdGUoIlxuIi5qb2luKGxpbmVzKSArICJcbiIpCiAgICBleGNlcHQgRXhjZXB0aW9uOgogICAgICAgIHBhc3MKCmRlZiBwdWJsaXNoKHdvcmtzcGFjZSwgY2hlY2tzLCBsYXN0X2FjdGlvbiwgbGFzdF9haSk6CiAgICBpZiBub3Qgd29ya3NwYWNlIG9yIG5vdCBvcy5wYXRoLmlzZGlyKG9zLnBhdGguam9pbih3b3Jrc3BhY2UsICIuZ2l0IikpOgogICAgICAgIHJldHVybgogICAgdHJ5OgogICAgICAgIGxpbmVzID0gWyJJQV9WSUdJQSAtIHZpZ2lhIGF1dG9ub21vIGRvIFdpbmRvd3MgcGxhc21hIiwKICAgICAgICAgICAgICAgICAiZGF0YV91dGMgICAgICAgOiAlcyIgJSBub3coKSwKICAgICAgICAgICAgICAgICAicGlkICAgICAgICAgICAgOiAlZCIgJSBvcy5nZXRwaWQoKSwKICAgICAgICAgICAgICAgICAiY2hlY2tzICAgICAgICAgOiAlcyIgJSBqc29uLmR1bXBzKGNoZWNrcywgZW5zdXJlX2FzY2lpPUZhbHNlKSwKICAgICAgICAgICAgICAgICAidWx0aW1hX2FjYW8gICAgOiAlcyIgJSBsYXN0X2FjdGlvbiwKICAgICAgICAgICAgICAgICAidWx0aW1hX2lhICAgICAgOiAlcyIgJSBsYXN0X2FpLAogICAgICAgICAgICAgICAgICJsb2dfbG9jYWwgICAgICA6IEM6XFxVc2Vyc1xcd2ludXNlclxcRG9jdW1lbnRzXFxJQS1WaWdpYVxcSUFfVklHSUEubG9nIiwKICAgICAgICAgICAgICAgICAibm90YSAgICAgICAgICAgOiBjYW1hZGEgcmFwaWRhIGRldGVybWluaXN0aWNhIGNvcnJpZ2UgZW0gc2VndW5kb3M7ICIKICAgICAgICAgICAgICAgICAiSUEgc28gZGlhZ25vc3RpY2EgZSBlc2NvbGhlIGFjYW8gZGEgYWxsb3dsaXN0Il0KICAgICAgICBwYXRoID0gb3MucGF0aC5qb2luKHdvcmtzcGFjZSwgIklBX1ZJR0lBLnR4dCIpCiAgICAgICAgd2l0aCBvcGVuKHBhdGgsICJ3IiwgZW5jb2Rpbmc9InV0Zi04IikgYXMgZjoKICAgICAgICAgICAgZi53cml0ZSgiXG4iLmpvaW4obGluZXMpICsgIlxuIikKICAgICAgICBmb3IgYXJncyBpbiBbWyJnaXQiLCAiLUMiLCB3b3Jrc3BhY2UsICJjb25maWciLCAidXNlci5uYW1lIiwgImlhLXZpZ2lhIl0sCiAgICAgICAgICAgICAgICAgICAgIFsiZ2l0IiwgIi1DIiwgd29ya3NwYWNlLCAiY29uZmlnIiwgInVzZXIuZW1haWwiLCAiaWEtdmlnaWFAbG9jYWxob3N0Il0sCiAgICAgICAgICAgICAgICAgICAgIFsiZ2l0IiwgIi1DIiwgd29ya3NwYWNlLCAiYWRkIiwgIklBX1ZJR0lBLnR4dCJdLAogICAgICAgICAgICAgICAgICAgICBbImdpdCIsICItQyIsIHdvcmtzcGFjZSwgImNvbW1pdCIsICItbSIsICJpYSB2aWdpYSAlcyIgJSBub3coKV1dOgogICAgICAgICAgICBydW5fY21kKGFyZ3MsIHRpbWVvdXQ9MzApCiAgICAgICAgZm9yIF8gaW4gcmFuZ2UoMyk6CiAgICAgICAgICAgIHJ1bl9jbWQoWyJnaXQiLCAiLUMiLCB3b3Jrc3BhY2UsICJwdWxsIiwgIi0tcmViYXNlIiwgIi1YIiwgInRoZWlycyIsCiAgICAgICAgICAgICAgICAgICAgICJvcmln',
+'aW4iLCAibWFpbiJdLCB0aW1lb3V0PTYwKQogICAgICAgICAgICByYywgb3V0ID0gcnVuX2NtZChbImdpdCIsICItQyIsIHdvcmtzcGFjZSwgInB1c2giLCAib3JpZ2luIiwgIkhFQUQ6bWFpbiJdLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICB0aW1lb3V0PTYwKQogICAgICAgICAgICBpZiByYyA9PSAwOgogICAgICAgICAgICAgICAgbG9nKCJJQV9WSUdJQS50eHQgcHVibGljYWRvIG5vIHJlcG8iKQogICAgICAgICAgICAgICAgcmV0dXJuCiAgICAgICAgbG9nKCJwdWJsaWNhY2FvIElBX1ZJR0lBLnR4dCBmYWxob3UgKHNlZ3VlIHNlbSB0cmF2YXIpIikKICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICBsb2coInB1YmxpY2FjYW8gZXJybzogJXM6ICVzIiAlICh0eXBlKGUpLl9fbmFtZV9fLCBlKSkKCmRlZiBtYWluKCk6CiAgICBhcCA9IGFyZ3BhcnNlLkFyZ3VtZW50UGFyc2VyKCkKICAgIGFwLmFkZF9hcmd1bWVudCgiLS13b3Jrc3BhY2UiLCBkZWZhdWx0PSIiKQogICAgYXAuYWRkX2FyZ3VtZW50KCItLXRlc3QtbGFuZXMiLCBhY3Rpb249InN0b3JlX3RydWUiKQogICAgYXAuYWRkX2FyZ3VtZW50KCItLW9uY2UiLCBhY3Rpb249InN0b3JlX3RydWUiKQogICAgYXJncyA9IGFwLnBhcnNlX2FyZ3MoKQogICAgb3MubWFrZWRpcnMoQkFTRSwgZXhpc3Rfb2s9VHJ1ZSkKICAgIGlmIGFyZ3MudGVzdF9sYW5lczoKICAgICAgICB0ZXN0X2xhbmVzKCkKICAgICAgICByZXR1cm4KICAgICMgaW5zdGFuY2lhIHVuaWNhCiAgICBpZiBvcy5uYW1lID09ICJudCI6CiAgICAgICAgbXV0ZXggPSBjdHlwZXMud2luZGxsLmtlcm5lbDMyLkNyZWF0ZU11dGV4VyhOb25lLCBGYWxzZSwgIklBX1ZJR0lBX1NJTkdMRVRPTiIpCiAgICAgICAgaWYgY3R5cGVzLndpbmRsbC5rZXJuZWwzMi5HZXRMYXN0RXJyb3IoKSA9PSAxODM6ICAjIEVSUk9SX0FMUkVBRFlfRVhJU1RTCiAgICAgICAgICAgIGxvZygidmlnaWEgamEgcm9kYW5kbyAobXV0ZXgpLCBzYWluZG8iKQogICAgICAgICAgICByZXR1cm4KICAgIGxvZygiSUEtVmlnaWEgaW5pY2lhZG8gcGlkPSVkIHdvcmtzcGFjZT0lcyBweXRob249JXMiICUKICAgICAgICAob3MuZ2V0cGlkKCksIGFyZ3Mud29ya3NwYWNlIG9yICItIiwgc3lzLmV4ZWN1dGFibGUpKQogICAgZmFpbF9jb3VudCwgY29vbGRvd24sIGxhc3RfYWN0aW9uLCBsYXN0X2FpID0ge30sIHt9LCAibmVuaHVtYSIsICJudW5jYSIKICAgIGxhc3RfYWlfdGltZSwgbGFzdF9wdWJsaXNoID0gMCwgMAogICAgd2hpbGUgVHJ1ZToKICAgICAgICB0cnk6CiAgICAgICAgICAgIGNoZWNrcyA9IGNvbGxlY3RfY2hlY2tzKGFyZ3Mud29ya3NwYWNlKQogICAgICAgICAgICBpc3N1ZXMgPSBbXQogICAgICAgICAgICAjIHNlcnZpY29zIGNhaWRvcyAtPiBjb3JyZWNhbyBpbWVkaWF0YSBkYSBhbGxvd2xpc3QKICAgICAgICAgICAgZm9yIHN2YyBpbiBTRVJWSUNFUzoKICAgICAgICAgICAgICAgIGlmIGNoZWNrc1tzdmNdID09ICJTdG9wcGVkIjoKICAgICAgICAgICAgICAgICAgICBpc3N1ZXMuYXBwZW5kKChzdmMgKyAiX3N0b3BwZWQiLCBzdmMpKQogICAgICAgICAgICAgICAgICAgIGlmIHRpbWUudGltZSgpID49IGNvb2xkb3duLmdldChzdmMsIDApOgogICAgICAgICAgICAgICAgICAgICAgICB0MCA9IHRpbWUudGltZSgpCiAgICAgICAgICAgICAgICAgICAgICAgIG9rLCBkZXRhaWwgPSBzdGFydF9zZXJ2aWNlKHN2YykKICAgICAgICAgICAgICAgICAgICAgICAgbGFzdF9hY3Rpb24gPSAiJXMgc3RhcnRfc2VydmljZSAlcyBvaz0lcyBlbSAlLjFmcyAoJXMpIiAlICgKICAgICAgICAgICAgICAgICAgICAgICAgICAgIG5vdygpLCBzdmMsIG9rLCB0aW1lLnRpbWUoKSAtIHQwLCBkZXRhaWwpCiAgICAgICAgICAgICAgICAgICAgICAgIGxvZygiQ09SUkVDQU8gJXMiICUgbGFzdF9hY3Rpb24pCiAgICAgICAgICAgICAgICAgICAgICAgIGNvb2xkb3duW3N2Y10gPSB0aW1lLnRpbWUoKSArIDQ1CiAgICAgICAgICAgICAgICAgICAgICAgIGlmIG9rOgogICAgICAgICAgICAgICAgICAgICAgICAgICAgZmFpbF9jb3VudFtzdmMgKyAiX3N0b3BwZWQiXSA9IDAKICAgICAgICAgICAgaWYgbm90IGNoZWNrc1siZXhwbG9yZXIiXToKICAgICAgICAgICAgICAgIGlzc3Vlcy5hcHBlbmQoKCJleHBsb3Jlcl9hYnNlbnQiLCAiZXhwbG9yZXIiKSkKICAgICAgICAgICAgICAgIGlmIHRpbWUudGltZSgpID49IGNvb2xkb3duLmdldCgiZXhwbG9yZXIiLCAwKToKICAg',
+'ICAgICAgICAgICAgICAgICBvaywgZGV0YWlsID0gc3RhcnRfZXhwbG9yZXIoKQogICAgICAgICAgICAgICAgICAgIGxhc3RfYWN0aW9uID0gIiVzIHN0YXJ0X2V4cGxvcmVyIG9rPSVzICglcykiICUgKG5vdygpLCBvaywgZGV0YWlsKQogICAgICAgICAgICAgICAgICAgIGxvZygiQ09SUkVDQU8gJXMiICUgbGFzdF9hY3Rpb24pCiAgICAgICAgICAgICAgICAgICAgY29vbGRvd25bImV4cGxvcmVyIl0gPSB0aW1lLnRpbWUoKSArIDYwCiAgICAgICAgICAgICAgICAgICAgaWYgb2s6CiAgICAgICAgICAgICAgICAgICAgICAgIGZhaWxfY291bnRbImV4cGxvcmVyX2Fic2VudCJdID0gMAogICAgICAgICAgICBpZiAwIDw9IGNoZWNrc1siZGlzY29fbGl2cmVfZ2IiXSA8IDI6CiAgICAgICAgICAgICAgICBpc3N1ZXMuYXBwZW5kKCgiZGlzY29fY3JpdGljbyIsICJkaXNjbyIpKQogICAgICAgICAgICAgICAgaWYgdGltZS50aW1lKCkgPj0gY29vbGRvd24uZ2V0KCJkaXNjbyIsIDApOgogICAgICAgICAgICAgICAgICAgIG9rLCBkZXRhaWwgPSBjbGVhbl90ZW1wKCkKICAgICAgICAgICAgICAgICAgICBsYXN0X2FjdGlvbiA9ICIlcyBjbGVhbl90ZW1wIG9rPSVzICglcykiICUgKG5vdygpLCBvaywgZGV0YWlsKQogICAgICAgICAgICAgICAgICAgIGxvZygiQ09SUkVDQU8gJXMiICUgbGFzdF9hY3Rpb24pCiAgICAgICAgICAgICAgICAgICAgY29vbGRvd25bImRpc2NvIl0gPSB0aW1lLnRpbWUoKSArIDM2MDAKICAgICAgICAgICAgIyBwcm9ibGVtYXMgc2VtIGNvcnJlY2FvIGRpcmV0YSAtPiBjb250YW0gcGFyYSBJQQogICAgICAgICAgICBpZiBjaGVja3NbIlRlcm1TZXJ2aWNlIl0gPT0gIlJ1bm5pbmciIGFuZCBub3QgY2hlY2tzWyJyZHBfMzM4OSJdOgogICAgICAgICAgICAgICAgaXNzdWVzLmFwcGVuZCgoInJkcF9mZWNoYWRvX3NlcnZpY29fcm9kYW5kbyIsICJyZHAiKSkKICAgICAgICAgICAgaWYgY2hlY2tzLmdldCgiaGVhcnRiZWF0X2lkYWRlX3MiLCAwKSA+IDk2MDoKICAgICAgICAgICAgICAgIGlzc3Vlcy5hcHBlbmQoKCJoZWFydGJlYXRfcGFyYWRvIiwgImhlYXJ0YmVhdCIpKQogICAgICAgICAgICBpZiAwIDw9IGNoZWNrc1sicmFtX2xpdnJlX21iIl0gPCAzMDA6CiAgICAgICAgICAgICAgICBpc3N1ZXMuYXBwZW5kKCgicmFtX2NyaXRpY2EiLCAicmFtIikpCiAgICAgICAgICAgIGZvciBrZXksIF8gaW4gaXNzdWVzOgogICAgICAgICAgICAgICAgZmFpbF9jb3VudFtrZXldID0gZmFpbF9jb3VudC5nZXQoa2V5LCAwKSArIDEKICAgICAgICAgICAgZm9yIGtleSBpbiBsaXN0KGZhaWxfY291bnQpOgogICAgICAgICAgICAgICAgaWYga2V5IG5vdCBpbiBbayBmb3IgaywgXyBpbiBpc3N1ZXNdOgogICAgICAgICAgICAgICAgICAgIGZhaWxfY291bnRba2V5XSA9IDAKICAgICAgICAgICAgd3JpdGVfc3RhdHVzKGNoZWNrcywgbGFzdF9hY3Rpb24sIGxhc3RfYWkpCiAgICAgICAgICAgICMgSUE6IGVycm8gZGVzY29uaGVjaWRvIG91IGNvcnJlY2FvIGZhbGhhbmRvIDN4LCBubyBtYXggMS8xMG1pbgogICAgICAgICAgICB0cmlnZ2VyID0gW2sgZm9yIGssIF8gaW4gaXNzdWVzIGlmIGZhaWxfY291bnQuZ2V0KGssIDApID49IDNdCiAgICAgICAgICAgIGlmIHRyaWdnZXIgYW5kIHRpbWUudGltZSgpIC0gbGFzdF9haV90aW1lID49IEFJX01JTl9JTlRFUlZBTDoKICAgICAgICAgICAgICAgIGxhc3RfYWlfdGltZSA9IHRpbWUudGltZSgpCiAgICAgICAgICAgICAgICB0b2tlbiA9IGNvbnN1bHRfYWkodHJpZ2dlclswXSwgY2hlY2tzKQogICAgICAgICAgICAgICAgbGFzdF9haSA9ICIlcyAlcyAtPiAlcyIgJSAobm93KCksIHRyaWdnZXJbMF0sIHRva2VuIG9yICJzZW0gcmVzcG9zdGEiKQogICAgICAgICAgICAgICAgZm9yIGsgaW4gdHJpZ2dlcjoKICAgICAgICAgICAgICAgICAgICBmYWlsX2NvdW50W2tdID0gMAogICAgICAgICAgICBpZiB0aW1lLnRpbWUoKSAtIGxhc3RfcHVibGlzaCA+PSA2MDA6CiAgICAgICAgICAgICAgICBsYXN0X3B1Ymxpc2ggPSB0aW1lLnRpbWUoKQogICAgICAgICAgICAgICAgcHVibGlzaChhcmdzLndvcmtzcGFjZSwgY2hlY2tzLCBsYXN0X2FjdGlvbiwgbGFzdF9haSkKICAgICAgICAgICAgaWYgYXJncy5vbmNlOgogICAgICAgICAgICAgICAgbG9nKCJvbmNlIGNoZWNrcz0lcyIgJSBqc29uLmR1bXBzKGNoZWNrcywgZW5zdXJlX2FzY2lpPUZhbHNlKSkKICAgICAgICAgICAgICAgIHJldHVybgogICAgICAgIGV4Y2VwdCBF',
+'eGNlcHRpb24gYXMgZToKICAgICAgICAgICAgbG9nKCJsb29wIGVycm8gKHNlZ3VlIHZpdm8pOiAlczogJXMiICUgKHR5cGUoZSkuX19uYW1lX18sIGUpKQogICAgICAgIHRpbWUuc2xlZXAoTE9PUF9TKQoKaWYgX19uYW1lX18gPT0gIl9fbWFpbl9fIjoKICAgIG1haW4oKQo='
+) -join ''
+$vigia = Join-Path $base 'vigia.py'
+[IO.File]::WriteAllBytes($vigia, [Convert]::FromBase64String($b64))
+Add-Rep "vigia.py gravado: $vigia ($((Get-Item $vigia).Length) bytes)"
 
-$linhas = @(
-  'DESKTOP COM WINDOWS DE VERDADE',
-  "gerado_utc   : $stamp",
-  "caption      : $($o.Caption)",
-  "version      : $($o.Version) build $($o.BuildNumber)",
-  "product_name : $($cv.ProductName)",
-  "edition_id   : $($cv.EditionID)",
-  "install_type : $($cv.InstallationType)",
-  "arch         : $($o.OSArchitecture)",
-  "product_type : $($o.ProductType)  (3 = Server, 1 = Workstation)",
-  "host         : $($c.Name)",
-  "cores        : $((Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum)",
-  "ram_gb       : $([math]::Round($c.TotalPhysicalMemory/1GB,1))",
-  "explorer     : $($explorers.Count) processo(s)",
-  "term_service : $term",
-  "audio_srv    : $audio",
-  "rdp_3389     : $rdp",
-  "tailnet_ip   : $ip",
-  "magicdns     : $dns",
-  '',
-  'Isto e um SO Microsoft genuino, nao ReactOS, nao Wine, nao pagina HTML.',
-  'Imagem: GitHub-hosted windows-latest = Windows Server 2025 Datacenter.',
-  'RDP nativo :3389 com audio, clipboard e redirecionamento de drives.'
-)
+# 2) python do sistema
+$pyCmd = Get-Command python -ErrorAction SilentlyContinue
+$pySys = if ($pyCmd) { $pyCmd.Source } else { '' }
+Add-Rep "python sistema: $pySys"
+if (-not $pySys) { Add-Rep 'ERRO: python nao encontrado, abortando sem tocar em nada'; exit 0 }
+$pywSys = Join-Path (Split-Path $pySys) 'pythonw.exe'
+if (-not (Test-Path $pywSys)) { $pywSys = $pySys }
 
-# --- 1) garante o desktop grafico de pe (best-effort, sem derrubar nada) ---
-if ($explorers.Count -eq 0) {
-  try { Start-Process explorer.exe -ErrorAction SilentlyContinue | Out-Null } catch {}
-  $linhas += 'explorer    : iniciado best-effort (estava ausente)'
-}
-
-# --- 2) instala evidencia visivel NA AREA DE TRABALHO do usuario ---
-$desk = 'C:\Users\winuser\Desktop'
-try { New-Item -ItemType Directory -Force -Path $desk | Out-Null } catch {}
+# 3) venv fora de Documents (nao inchar o cofre) + gpt4free com timeout 240s
+$g4fOk = $false
+$venvPy = Join-Path $venvDir 'Scripts\python.exe'
+$venvPyw = Join-Path $venvDir 'Scripts\pythonw.exe'
 try {
-  [System.IO.File]::WriteAllLines(
-    "$desk\WINDOWS_DE_VERDADE.txt",
-    [string[]]$linhas,
-    (New-Object System.Text.UTF8Encoding($false))
-  )
-  $linhas += 'desktop_file : WINDOWS_DE_VERDADE.txt gravado'
-} catch { $linhas += "desktop_file ERRO: $($_.Exception.Message)" }
-
-# --- 3) atalho real para winver.exe (prova visual de um clique) ---
-try {
-  $w = New-Object -ComObject WScript.Shell
-  $s = $w.CreateShortcut("$desk\Este PC - Windows real.lnk")
-  $s.TargetPath = "$env:WINDIR\System32\winver.exe"
-  $s.Description = 'Mostra a versao genuine do Windows instalado'
-  $s.Save()
-  $linhas += 'atalho       : Este PC - Windows real.lnk -> winver.exe'
-} catch { $linhas += "atalho ERRO: $($_.Exception.Message)" }
-
-# --- 4) publica a prova no repo (o watchdog le daqui) ---
-try {
-  Set-Location $env:GITHUB_WORKSPACE
-  [System.IO.File]::WriteAllLines(
-    'INSTALACAO_DESKTOP.txt',
-    [string[]]$linhas,
-    (New-Object System.Text.UTF8Encoding($false))
-  )
-  git add -f INSTALACAO_DESKTOP.txt 2>&1 | Out-Null
-  git commit -m "instalacao desktop windows real $stamp" 2>&1 | Out-Null
-  for ($i = 1; $i -le 5; $i++) {
-    git pull --rebase -X theirs origin main 2>&1 | Out-Null
-    git push origin HEAD:main 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) { break }
-    Start-Sleep -Seconds ($i * 2)
+  if (-not (Test-Path $venvPy)) {
+    $p = Start-Process $pySys -ArgumentList @('-m','venv',$venvDir) -Wait -PassThru -WindowStyle Hidden
+    Add-Rep "venv criado rc=$($p.ExitCode) em $venvDir"
+  } else { Add-Rep 'venv ja existia, reaproveitando' }
+  if (Test-Path $venvPy) {
+    $pipLog = Join-Path $base 'pip-gpt4free.log'
+    $pip = Join-Path $venvDir 'Scripts\pip.exe'
+    $proc = Start-Process $pip -ArgumentList @('install','--quiet','--no-cache-dir','--disable-pip-version-check','gpt4free') -PassThru -WindowStyle Hidden -RedirectStandardOutput $pipLog -RedirectStandardError "$pipLog.err"
+    if ($proc.WaitForExit(240000)) {
+      Add-Rep "pip install gpt4free terminou rc=$($proc.ExitCode)"
+    } else {
+      Add-Rep 'pip install gpt4free TIMEOUT 240s, matando e seguindo sem G4F'
+      try { $proc.Kill() } catch {}
+      Start-Sleep -Seconds 3
+    }
+    $chkLog = Join-Path $base 'g4f-import.log'
+    $chk = Start-Process $venvPy -ArgumentList @('-c','import g4f; print(getattr(g4f, "__version__", "sem versao"))') -PassThru -WindowStyle Hidden -RedirectStandardOutput $chkLog -RedirectStandardError "$chkLog.err"
+    if ($chk.WaitForExit(30000) -and $chk.ExitCode -eq 0) {
+      $g4fOk = $true
+      Add-Rep "g4f import OK: $((Get-Content $chkLog -ErrorAction SilentlyContinue | Select-Object -First 1))"
+    } else {
+      Add-Rep "g4f import FALHOU rc=$($chk.ExitCode): $((Get-Content "$chkLog.err" -ErrorAction SilentlyContinue | Select-Object -Last 2) -join ' ')"
+    }
   }
-  $linhas += "publicado    : INSTALACAO_DESKTOP.txt (push rc=$LASTEXITCODE)"
-} catch { $linhas += "publicado ERRO: $($_.Exception.Message)" }
+} catch { Add-Rep "venv/gpt4free ERRO: $($_.Exception.Message)" }
+$pyUse = if ($g4fOk) { $venvPy } else { $pySys }
+$pywUse = if ($g4fOk -and (Test-Path $venvPyw)) { $venvPyw } else { $pywSys }
+Add-Rep "python do vigia: $pywUse (g4f=$g4fOk)"
 
-$linhas | ForEach-Object { "  $_" }
+# 4) teste das lanes de IA a partir do Windows (timeout 180s)
+try {
+  $laneLog = Join-Path $base 'lanes-test.log'
+  $proc = Start-Process $pyUse -ArgumentList @($vigia,'--test-lanes') -PassThru -WindowStyle Hidden -RedirectStandardOutput $laneLog -RedirectStandardError "$laneLog.err"
+  if (-not $proc.WaitForExit(180000)) {
+    Add-Rep 'teste de lanes TIMEOUT 180s'
+    try { $proc.Kill() } catch {}
+  } else { Add-Rep "teste de lanes terminou rc=$($proc.ExitCode)" }
+  if (Test-Path $laneLog) {
+    Get-Content $laneLog | Where-Object { $_ -match 'LANE' } | ForEach-Object { Add-Rep $_ }
+  }
+} catch { Add-Rep "teste de lanes ERRO: $($_.Exception.Message)" }
+
+# 5) encerra vigia antigo (so o nosso) e lanca o novo em background
+try {
+  Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match 'vigia\.py' -and $_.ProcessId -ne $PID } |
+    ForEach-Object { Add-Rep "encerrando vigia antigo pid $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Start-Sleep -Seconds 2
+} catch {}
+$ws = $env:GITHUB_WORKSPACE
+try {
+  Start-Process $pywUse -ArgumentList @($vigia,'--workspace',$ws) -WindowStyle Hidden | Out-Null
+  Start-Sleep -Seconds 6
+  $procs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'vigia\.py' })
+  Add-Rep "processo vigia rodando: $($procs.Count) pid(s) $($procs.ProcessId -join ',')"
+} catch { Add-Rep "lancar vigia ERRO: $($_.Exception.Message)" }
+
+# 6) atalho no Startup do winuser (volta no logon)
+try {
+  $startup = Join-Path $winHome 'AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup'
+  New-Item -ItemType Directory -Force -Path $startup | Out-Null
+  $bat = Join-Path $startup 'IA-Vigia.bat'
+  Set-Content -Path $bat -Encoding ASCII -Value @('@echo off', "start `"`" `"$pywUse`" `"$vigia`"")
+  Add-Rep "startup criado: $bat"
+} catch { Add-Rep "startup ERRO: $($_.Exception.Message)" }
+
+# 7) teste controlado: para Audiosrv e mede o vigia religando
+try {
+  $antes = (Get-Service Audiosrv -ErrorAction SilentlyContinue).Status
+  Add-Rep "teste controlado: Audiosrv antes=$antes, parando agora..."
+  Stop-Service -Name Audiosrv -Force -ErrorAction SilentlyContinue
+  $t0 = Get-Date
+  $voltou = $false
+  for ($i = 0; $i -lt 38; $i++) {
+    Start-Sleep -Seconds 2
+    if ((Get-Service Audiosrv -ErrorAction SilentlyContinue).Status -eq 'Running') { $voltou = $true; break }
+  }
+  $seg = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
+  if ($voltou) {
+    Add-Rep "teste controlado OK: Audiosrv religado pelo vigia em $seg segundos"
+  } else {
+    Add-Rep "teste controlado FALHOU: Audiosrv nao voltou em $seg segundos, religando manualmente"
+    Start-Service -Name Audiosrv -ErrorAction SilentlyContinue
+  }
+} catch { Add-Rep "teste controlado ERRO: $($_.Exception.Message)" }
+
+# 8) snapshot final + cauda do log
+foreach ($svc in @('TermService','Tailscale','RustDesk','Audiosrv')) {
+  Add-Rep "servico $svc : $((Get-Service $svc -ErrorAction SilentlyContinue).Status)"
+}
+Add-Rep "explorer: $(@(Get-Process explorer -ErrorAction SilentlyContinue).Count)"
+$logFile = Join-Path $base 'IA_VIGIA.log'
+if (Test-Path $logFile) {
+  Add-Rep '--- ultimas linhas do IA_VIGIA.log ---'
+  Get-Content $logFile -Tail 15 | ForEach-Object { Add-Rep $_ }
+}
+Add-Rep 'log_local: C:\Users\winuser\Documents\IA-Vigia\IA_VIGIA.log'
+Add-Rep 'nota: correcao em segundos e da camada deterministica (allowlist); IA so diagnostica e escolhe acao da allowlist, nunca executa comando livre'
+
+# 9) publica IA_VIGIA.txt no repo
+$reportText = ($rep -join "`r`n")
+Set-Content -Path (Join-Path $base 'IA_VIGIA.txt') -Value $reportText -Encoding UTF8
+if ($ws) { Set-Location $ws }
+Set-Content -Path 'IA_VIGIA.txt' -Value $reportText -Encoding UTF8
+git config user.name 'ia-vigia'
+git config user.email 'ia-vigia@localhost'
+git add IA_VIGIA.txt
+git commit -m "ia vigia implantado $stamp" 2>&1 | Out-Null
+for ($i = 0; $i -lt 5; $i++) {
+  git pull --rebase -X theirs origin main 2>&1 | Out-Null
+  git push origin HEAD:main 2>&1 | Out-Null
+  if ($LASTEXITCODE -eq 0) { break }
+  Start-Sleep -Seconds 3
+}
+Write-Output "publicacao IA_VIGIA.txt push rc=$LASTEXITCODE"
 exit 0
