@@ -1,0 +1,10 @@
+CAIO HUMANO v2 - usa apps, joga ao extremo, nao-explicito
+data_utc : 2026-12-11T16:15:36Z
+processo : NAO encontrado
+vigia    : rodando pid 7864
+--- status ---
+sem status
+--- apps/jogos que ja usou ---
+nada ainda
+--- diario (ultimas linhas) ---
+sem diario
