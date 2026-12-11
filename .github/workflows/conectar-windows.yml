@@ -162,6 +162,83 @@ jobs:
           }
           exit 0
 
+
+      - name: '4b/8 RustDesk sem Tailscale (best-effort)'
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          # Acesso remoto por ID + senha fixa, sem Tailscale e sem conta.
+          # Senha permanente = secret WIN_PASSWORD (mesma do winuser), via env.
+          # Best-effort: falha aqui nunca derruba RDP/Tailscale/sucessor.
+          # winget nao tem o pacote RustDesk no Windows Server (verificado
+          # na sessao 154: "No package found"), entao baixa o MSI oficial
+          # da release mais recente do GitHub, metodo verificado na sessao.
+          try {
+            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/rustdesk/rustdesk/releases/latest' `
+              -Headers @{ 'User-Agent' = 'conectar-windows' } -TimeoutSec 60
+            $asset = $rel.assets | Where-Object { $_.name -match 'x86_64\.msi$' } | Select-Object -First 1
+            "rustdesk release: $($rel.tag_name) asset: $($asset.name)"
+            if ($asset) {
+              $dl = Join-Path $env:TEMP $asset.name
+              Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $dl -UseBasicParsing -TimeoutSec 300
+              $proc = Start-Process 'msiexec.exe' -ArgumentList @('/i', $dl, '/qn', '/norestart') -Wait -PassThru
+              "rustdesk msiexec rc: $($proc.ExitCode)"
+              Start-Sleep -Seconds 8
+            }
+          } catch { "rustdesk download ERRO: $($_.Exception.Message)" }
+          $exe = "$env:ProgramFiles\RustDesk\RustDesk.exe"
+          if (-not (Test-Path $exe)) { $exe = "$env:ProgramFiles\RustDesk\rustdesk.exe" }
+          "rustdesk_exe : $(Test-Path $exe) $exe"
+          $rdId = ''
+          $svcStatus = 'ausente'
+          if (Test-Path $exe) {
+            $svc = Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue
+            if (-not $svc) {
+              & $exe --install-service 2>&1 | Select-Object -Last 3
+              Start-Sleep -Seconds 5
+            }
+            try { Set-Service -Name 'RustDesk' -StartupType Automatic } catch {}
+            try { Start-Service -Name 'RustDesk' } catch {}
+            try {
+              if (-not (Get-NetFirewallRule -DisplayName 'RustDesk' -ErrorAction SilentlyContinue)) {
+                New-NetFirewallRule -DisplayName 'RustDesk' -Direction Inbound `
+                  -Program $exe -Action Allow -Profile Any | Out-Null
+              }
+            } catch { "rustdesk firewall ERRO: $($_.Exception.Message)" }
+            if ($env:WIN_PASSWORD) {
+              & $exe --password $env:WIN_PASSWORD 2>&1 | Select-Object -Last 3
+              & $exe --option approve-mode password 2>&1 | Select-Object -Last 2
+              & $exe --option verification-method use-permanent-password 2>&1 | Select-Object -Last 2
+              try { Restart-Service -Name 'RustDesk' -Force } catch {}
+              Start-Sleep -Seconds 8
+            }
+            for ($i = 0; $i -lt 6; $i++) {
+              $out = (& $exe --get-id 2>&1 | Out-String)
+              $m = [regex]::Match($out, '\d{6,}')
+              if ($m.Success) { $rdId = $m.Value; break }
+              Start-Sleep -Seconds 10
+            }
+            $svc = Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue
+            if ($svc) { $svcStatus = $svc.Status }
+          }
+          "rustdesk_id : $rdId"
+          "rustdesk_servico : $svcStatus"
+          $stampRd = Get-Date -Format 'yyyy-MM-ddTHH:mm:ssZ'
+          @(
+            'RUSTDESK - acesso sem Tailscale',
+            "data_utc       : $stampRd",
+            "run            : $env:GITHUB_RUN_NUMBER",
+            "rustdesk_id    : $rdId",
+            "servico        : $svcStatus",
+            'senha_definida : True (mesma senha do winuser, nao gravada aqui)',
+            'app_android    : RustDesk (Play Store), sem conta',
+            'como_conectar  : abrir o app, digitar o rustdesk_id acima, conectar, digitar a senha',
+            'nota           : o ID muda a cada boot; a versao atual e sempre a deste arquivo'
+          ) | Set-Content -Path RUSTDESK.txt -Encoding UTF8
+          exit 0
+
       - name: '5/8 screenshot, valida e publica'
         shell: pwsh
         run: |
@@ -187,6 +264,11 @@ jobs:
           $rdp = try { Test-NetConnection -ComputerName 127.0.0.1 -Port 3389 `
             -InformationLevel Quiet -WarningAction SilentlyContinue } catch { $false }
           $stamp = Get-Date -Format 'yyyy-MM-ddTHH:mm:ssZ'
+          $rdId = ''
+          if (Test-Path RUSTDESK.txt) {
+            $mRd = [regex]::Match((Get-Content RUSTDESK.txt -Raw), 'rustdesk_id\s*:\s*(\d+)')
+            if ($mRd.Success) { $rdId = $mRd.Groups[1].Value }
+          }
           $linhas = @(
             "# CONEXAO — WINDOWS REAL via RDP",
             "data_utc      : $stamp",
@@ -202,6 +284,8 @@ jobs:
             "",
             "ip_tailnet    : $ip",
             "dns_tailnet   : $dns",
+            "rustdesk_id   : $rdId",
+            "rustdesk      : app RustDesk no celular, sem Tailscale, senha = senha do winuser",
             "rdp_local     : $rdp",
             "screenshot    : windows_desktop.png ($scr bytes)",
             "audio         : NATIVO via RDP (resolve o AUDIO_FALHOU do VNC)",
@@ -219,6 +303,7 @@ jobs:
           git config user.name "conectar-windows"
           git config user.email "conectar-windows@localhost"
           git add CONECTAR_WINDOWS.txt
+          if (Test-Path RUSTDESK.txt) { git add RUSTDESK.txt }
           if (Test-Path windows_desktop.png) { git add windows_desktop.png }
           git commit -m "windows desktop $stamp" 2>&1 | Out-String
           for ($i=0; $i -lt 5; $i++) {
