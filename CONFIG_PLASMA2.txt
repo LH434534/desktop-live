@@ -1,0 +1,20 @@
+CONFIG_PLASMA2 (correcao adb + prova Hyper-V) - 2026-12-11T01:50:29Z
+--- 1) LOCALIZAR adb.exe ---
+adb.exe encontrado: C:\Users\runneradmin\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe
+PATH da maquina: diretorio do adb adicionado (C:\Users\runneradmin\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools)
+adb version (sessao atual): Android Debug Bridge version 1.0.41
+Version 37.0.4-17106620
+Installed as C:\Users\runneradmin\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe
+Running on Windows 10.0.26100
+adb version (nova sessao pwsh): Android Debug Bridge version 1.0.41
+Version 37.0.4-17106620
+Installed as C:\Users\runneradmin\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe
+Running on Windows 10.0.26100
+atalho Desktop\ADB_AQUI.bat: OK (abre prompt com adb no PATH)
+--- 2) PROVA HYPER-V / VIRTUAL MACHINE PLATFORM ---
+feature VirtualMachinePlatform : Enabled
+feature Microsoft-Hyper-V-All : 
+feature Microsoft-Hyper-V : Enabled
+feature HypervisorPlatform : Enabled
+Conclusao WSA: ligar Hyper-V/VirtualMachinePlatform exige reiniciar o Windows, o que mataria esta sessao do runner (e o proximo boot comeca do zero, sem o recurso). Por isso WSA/BlueStacks nao sao viaveis neste Windows do GitHub.
+--- FIM CONFIG_PLASMA2 ---
