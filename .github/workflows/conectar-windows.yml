@@ -416,6 +416,66 @@ jobs:
           }
           exit 0
 
+      - name: '5d/8 AnyDesk reserva sem Tailscale (best-effort)'
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          # Reserva de acesso remoto por ID + senha, sem Tailscale.
+          # Senha nao assistida = secret WIN_PASSWORD (mesma do winuser), via env.
+          $stamp = Get-Date -Format 'yyyy-MM-ddTHH:mm:ssZ'
+          $exe = 'C:\Program Files (x86)\AnyDesk\AnyDesk.exe'
+          $id = ''
+          try {
+            if (-not (Test-Path $exe)) {
+              $dl = "$env:TEMP\AnyDesk.exe"
+              Invoke-WebRequest -Uri 'https://download.anydesk.com/AnyDesk.exe' -OutFile $dl -UseBasicParsing -TimeoutSec 120
+              $p = Start-Process $dl -ArgumentList '--install','C:\Program Files (x86)\AnyDesk','--start-with-win','--create-desktop-icon','--silent' -Wait -PassThru
+              "anydesk install rc=$($p.ExitCode)"
+              Start-Sleep -Seconds 8
+            }
+            if (Test-Path $exe) {
+              try { Start-Service -Name 'AnyDesk' -ErrorAction SilentlyContinue } catch {}
+              Start-Sleep -Seconds 5
+              if ($env:WIN_PASSWORD) {
+                $env:WIN_PASSWORD | & $exe --set-password 2>&1 | Select-Object -Last 3
+              }
+              for ($i = 0; $i -lt 18; $i++) {
+                $raw = (& $exe --get-id 2>&1 | Out-String).Trim()
+                $cand = ($raw -replace '[^0-9A-Za-z@._-]', '')
+                if ($cand.Length -ge 6 -and $cand -notmatch 'error|failed|invalid') { $id = $cand; break }
+                Start-Sleep -Seconds 10
+              }
+            }
+          } catch { "anydesk ERRO: $($_.Exception.Message)" }
+          $svc = Get-Service -Name 'AnyDesk' -ErrorAction SilentlyContinue
+          $svcStatus = if ($svc) { $svc.Status.ToString() } else { 'desconhecido' }
+          @(
+            'ANYDESK - acesso sem Tailscale (reserva)',
+            "data_utc       : $stamp",
+            "run            : $env:GITHUB_RUN_NUMBER",
+            "anydesk_id     : $id",
+            "servico        : $svcStatus",
+            'senha_definida : True (mesma senha do winuser, nao gravada aqui)',
+            'app_android    : AnyDesk (Play Store)',
+            'como_conectar  : abrir o app, digitar o anydesk_id acima, conectar, digitar a senha',
+            'nota           : o ID muda a cada boot; a versao atual e sempre a deste arquivo'
+          ) | Set-Content -Path ANYDESK.txt -Encoding UTF8
+          try {
+            git config user.name "conectar-windows"
+            git config user.email "conectar-windows@localhost"
+            git add ANYDESK.txt
+            git commit -m "anydesk reserva $stamp" 2>&1 | Out-Null
+            for ($i=0; $i -lt 5; $i++) {
+              git pull --rebase -X theirs origin main 2>&1 | Out-Null
+              git push origin HEAD:main 2>&1 | Out-Null
+              if ($LASTEXITCODE -eq 0) { break }
+              Start-Sleep -Seconds 3
+            }
+          } catch { "publicacao ANYDESK ERRO: $($_.Exception.Message)" }
+          exit 0
+
       - name: '6/8 mantem vivo, auto-repara e renova'
         shell: pwsh
         run: |
