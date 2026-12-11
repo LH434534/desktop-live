@@ -1,0 +1,23 @@
+RUSTDESK - acesso sem Tailscale - 2026-12-11T13:37:18Z
+run: 154
+usuario_execucao: runneradmin
+--- 1) WINGET SEARCH / INSTALL ---
+winget RustDesk.RustDesk : instalando (limite 300s)...
+winget RustDesk: FALHOU/INCONCLUSIVO
+rustdesk_exe: 
+--- 2) SERVICO ---
+servico: NAO ENCONTRADO
+--- 3) FIREWALL ---
+--- 4) SENHA PERMANENTE + OPCOES ---
+--- 5) ID + VERIFICACAO ---
+rustdesk_id: 
+servico_status_final: ausente
+senha_definida: False
+--- 6) RESERVA ANYDESK (RustDesk falhou) ---
+search: AnyDesk       AnyDesk.AnyDesk              9.8.5   ProductCode: anydesk winget
+search: Aspia Client  DmitryChapyshev.AspiaClient  2.7.0   Tag: anydesk         winget
+search: Aspia Console DmitryChapyshev.AspiaConsole 2.7.0   Tag: anydesk         winget
+search: StarDesk      Stardesk.Stardesk            1.0.5   Tag: anydesk         winget
+winget AnyDesk: FALHOU/INCONCLUSIVO
+anydesk_exe: 
+--- FIM RUSTDESK ---
