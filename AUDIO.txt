@@ -1,0 +1,5 @@
+AUDIO - correcao sessao remota
+data_utc       : 2026-12-11T15:56:34Z
+run            : 157
+endpoints_ok   : 0
+audiosrv       : Running
