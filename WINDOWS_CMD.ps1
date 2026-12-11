@@ -22,8 +22,10 @@ function Find-RustDesk {
   foreach ($p in @("$env:ProgramFiles\RustDesk\RustDesk.exe", "$env:ProgramFiles\RustDesk\rustdesk.exe", "${env:ProgramFiles(x86)}\RustDesk\RustDesk.exe")) {
     if (Test-Path $p) { return $p }
   }
-  $f = Get-ChildItem "$env:ProgramFiles\RustDesk" -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($f) { return $f.FullName }
+  foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, "$env:LOCALAPPDATA\Programs", $env:LOCALAPPDATA)) {
+    $f = Get-ChildItem $root -Filter 'RustDesk.exe' -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($f) { return $f.FullName }
+  }
   return $null
 }
 
@@ -52,7 +54,7 @@ function Get-RustDeskId($exe) {
 Add-Rep '--- 1) WINGET SEARCH / INSTALL ---'
 try {
   $search = winget search RustDesk --disable-interactivity 2>&1 | Out-String
-  foreach ($line in ($search -split "`r?`n")) { if ($line -match 'RustDesk') { Add-Rep "search: $($line.Trim())" } }
+  foreach ($line in (($search -split "`r?`n") | Where-Object { $_ -match '\S' } | Select-Object -Last 12)) { Add-Rep "search: $($line.Trim())" }
 } catch { Add-Rep "winget search ERRO: $($_.Exception.Message)" }
 
 $exe = Find-RustDesk
@@ -62,8 +64,32 @@ else {
   $job = Start-Job -ScriptBlock { winget install --id RustDesk.RustDesk -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String }
   $done = Wait-Job $job -Timeout 300
   if (-not $done) { Stop-Job $job | Out-Null; Remove-Job $job -Force | Out-Null; Add-Rep 'winget RustDesk: TIMEOUT 300s' }
-  else { $o = Receive-Job $job; Remove-Job $job | Out-Null; Add-Rep "winget RustDesk: $(if ($o -match 'Successfully installed') { 'OK' } else { 'FALHOU/INCONCLUSIVO' })" }
+  else { $o = Receive-Job $job; Remove-Job $job | Out-Null; Add-Rep "winget RustDesk: $(if ($o -match 'Successfully installed') { 'OK' } else { 'FALHOU/INCONCLUSIVO' })"; foreach ($line in (($o -split "`r?`n") | Where-Object { $_ -match '\S' } | Select-Object -Last 12)) { Add-Rep "winget_out: $($line.Trim())" } }
   $exe = Find-RustDesk
+}
+if (-not $exe) {
+  Add-Rep '--- 1b) DOWNLOAD DIRETO GITHUB RUSTDESK ---'
+  try {
+    $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/rustdesk/rustdesk/releases/latest' -Headers @{ 'User-Agent' = 'config-rustdesk' } -TimeoutSec 60
+    Add-Rep "release: $($rel.tag_name)"
+    $asset = $rel.assets | Where-Object { $_.name -match 'x86_64\.msi$' } | Select-Object -First 1
+    if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match 'x86_64\.exe$' -and $_.name -notmatch 'sciter' } | Select-Object -First 1 }
+    Add-Rep "asset: $($asset.name)"
+    if ($asset) {
+      $dl = Join-Path $env:TEMP $asset.name
+      Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $dl -UseBasicParsing -TimeoutSec 300
+      Add-Rep "download bytes: $((Get-Item $dl).Length)"
+      if ($dl -match '\.msi$') {
+        $proc = Start-Process 'msiexec.exe' -ArgumentList @('/i', $dl, '/qn', '/norestart') -Wait -PassThru
+        Add-Rep "msiexec rc: $($proc.ExitCode)"
+      } else {
+        $proc = Start-Process $dl -ArgumentList @('--silent-install') -Wait -PassThru
+        Add-Rep "silent-install rc: $($proc.ExitCode)"
+      }
+      Start-Sleep -Seconds 8
+      $exe = Find-RustDesk
+    }
+  } catch { Add-Rep "download direto ERRO: $($_.Exception.Message)" }
 }
 Add-Rep "rustdesk_exe: $exe"
 if ($exe) {
@@ -139,12 +165,13 @@ if (-not ($rdId -match '^\d+$') -or $svcStatus -ne 'Running') {
     $search = winget search AnyDesk --disable-interactivity 2>&1 | Out-String
     foreach ($line in ($search -split "`r?`n")) { if ($line -match 'AnyDesk') { Add-Rep "search: $($line.Trim())" } }
   } catch {}
-  $job = Start-Job -ScriptBlock { winget install --id AnyDeskSoftwareGmbH.AnyDesk -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String }
+  $job = Start-Job -ScriptBlock { winget install --id AnyDesk.AnyDesk -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String }
   $done = Wait-Job $job -Timeout 300
   if (-not $done) { Stop-Job $job | Out-Null; Remove-Job $job -Force | Out-Null; Add-Rep 'winget AnyDesk: TIMEOUT 300s' }
-  else { $o = Receive-Job $job; Remove-Job $job | Out-Null; Add-Rep "winget AnyDesk: $(if ($o -match 'Successfully installed') { 'OK' } else { 'FALHOU/INCONCLUSIVO' })" }
+  else { $o = Receive-Job $job; Remove-Job $job | Out-Null; Add-Rep "winget AnyDesk: $(if ($o -match 'Successfully installed') { 'OK' } else { 'FALHOU/INCONCLUSIVO' })"; foreach ($line in (($o -split "`r?`n") | Where-Object { $_ -match '\S' } | Select-Object -Last 12)) { Add-Rep "winget_anydesk_out: $($line.Trim())" } }
   $anyExe = $null
-  foreach ($p in @("$env:ProgramFiles\AnyDesk\AnyDesk.exe", "${env:ProgramFiles(x86)}\AnyDesk\AnyDesk.exe")) { if (Test-Path $p) { $anyExe = $p } }
+  foreach ($p in @("$env:ProgramFiles\AnyDesk\AnyDesk.exe", "${env:ProgramFiles(x86)}\AnyDesk\AnyDesk.exe", "$env:ProgramFiles\AnyDeskMSI\AnyDeskMSI.exe")) { if (Test-Path $p) { $anyExe = $p } }
+  if (-not $anyExe) { $f = Get-ChildItem $env:ProgramFiles -Filter 'AnyDesk*.exe' -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { $anyExe = $f.FullName } }
   Add-Rep "anydesk_exe: $anyExe"
   if ($anyExe) {
     $job = Start-Job -ScriptBlock { param($e, $p) $p | & $e --set-password 2>&1 | Out-String } -ArgumentList $anyExe, $rdPass
