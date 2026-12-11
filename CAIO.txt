@@ -1,20 +1,22 @@
-CAIO v4 VELOCIDADE TETO - acao 0.5-1.5s
-data_utc : 2026-12-11T17:39:06Z
-processo pid 864 sessao 2
+CAIO v4 VELOCIDADE TETO SEM BLOCO DE NOTAS
+data_utc : 2026-12-11T17:49:49Z
+processo pid 17676 sessao 2
 --- diario ---
-[2026-12-11 17:39:28] fechei um app meu antigo pra nao lotar a tela
-[2026-12-11 17:39:29] VI a tela: *Untitled - Notepad (mudou ~0% desde a ultima olhada)
-[2026-12-11 17:39:29] DECIDI: acao_digitar porque vi o Bloco de Notas, vou escrever
-[2026-12-11 17:39:29] abri Bloco de Notas - Vou dar uma olhada no navegador agora.
-[2026-12-11 17:39:32] digitei no Bloco de Notas o que estou pensando
-[2026-12-11 17:39:32] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
-[2026-12-11 17:39:32] VERIFIQUEI: tela agora '*Untitled - Notepad', mudou ~50% - acao teve efeito
-[2026-12-11 17:39:33] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
-[2026-12-11 17:39:33] DECIDI: acao_digitar porque vi o Bloco de Notas, vou escrever
-[2026-12-11 17:39:33] abri Bloco de Notas - Vou dar uma olhada no navegador agora.
-[2026-12-11 17:39:35] digitei no Bloco de Notas o que estou pensando
-[2026-12-11 17:39:35] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
-[2026-12-11 17:39:35] VERIFIQUEI: tela agora '*Untitled - Notepad', mudou ~50% - acao teve efeito
-[2026-12-11 17:39:36] VI a tela: *Untitled - Notepad (mudou ~50% desde a ultima olhada)
-[2026-12-11 17:39:36] DECIDI: acao_digitar porque vi o Bloco de Notas, vou escrever
-[2026-12-11 17:39:36] abri Bloco de Notas - Vou dar uma olhada no navegador agora.
+[2026-12-11 17:50:20] DECIDI: acao_jogar porque vi jogo na tela, vou jogar reagindo ao estado
+[2026-12-11 17:50:20] JOGO AGORA: Poki. Vou olhar a tela e reagir ao que mudar.
+[2026-12-11 17:50:21] vi o Poki rodando (tela mudou ~0%), reagindo com as teclas
+[2026-12-11 17:50:23] VI a tela: Poki - Jogos Online Grátis - Jogue Agora! and 44 more pages - Profile 1 - Microsoft​ Edge (mudou ~50% desde a ultima olhada)
+[2026-12-11 17:50:23] vi o Poki rodando (tela mudou ~50%), reagindo com as teclas
+[2026-12-11 17:50:25] VI a tela: Poki - Jogos Online Grátis - Jogue Agora! and 44 more pages - Profile 1 - Microsoft​ Edge (mudou ~0% desde a ultima olhada)
+[2026-12-11 17:50:25] vi o Poki rodando (tela mudou ~0%), reagindo com as teclas
+[2026-12-11 17:50:27] VI a tela: Poki - Jogos Online Grátis - Jogue Agora! and 44 more pages - Profile 1 - Microsoft​ Edge (mudou ~50% desde a ultima olhada)
+[2026-12-11 17:50:27] fim da sessao no Poki: tela final 'Poki - Jogos Online Grátis - Jogue Agora! and 44 more pages - Profile 1 - Microsoft​ Edge', reagi a cada rodada olhando a tela
+[2026-12-11 17:50:27] placar Poki: partida 15, +23 pts, total 345, recorde 33
+[2026-12-11 17:50:27] VI a tela: Poki - Jogos Online Grátis - Jogue Agora! and 44 more pages - Profile 1 - Microsoft​ Edge (mudou ~50% desde a ultima olhada)
+[2026-12-11 17:50:27] VERIFIQUEI: tela agora 'Poki - Jogos Online Grátis - Jogue Agora! and 44 more pages - Profile 1 - Microsoft​ Edge', mudou ~50% - acao teve efeito
+[2026-12-11 17:50:28] VI a tela: Poki - Jogos Online Grátis - Jogue Agora! and 44 more pages - Profile 1 - Microsoft​ Edge (mudou ~50% desde a ultima olhada)
+[2026-12-11 17:50:28] DECIDI: acao_jogar porque vi jogo na tela, vou jogar reagindo ao estado
+[2026-12-11 17:50:28] JOGO AGORA: CrazyGames. Vou olhar a tela e reagir ao que mudar.
+[2026-12-11 17:50:29] vi o CrazyGames rodando (tela mudou ~50%), reagindo com as teclas
+[2026-12-11 17:50:31] VI a tela: Jogos Online Grátis | Jogue Agora na CrazyGames! and 45 more pages - Profile 1 - Microsoft​ Edge (mudou ~50% desde a ultima olhada)
+[2026-12-11 17:50:31] vi o CrazyGames rodando (tela mudou ~50%), reagindo com as teclas
