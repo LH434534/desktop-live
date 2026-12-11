@@ -1,23 +1,33 @@
-RUSTDESK - acesso sem Tailscale - 2026-12-11T13:37:18Z
+RUSTDESK - acesso sem Tailscale - 2026-12-11T13:47:31Z
 run: 154
 usuario_execucao: runneradmin
 --- 1) WINGET SEARCH / INSTALL ---
+search: -
+search: No package found matching input criteria.
 winget RustDesk.RustDesk : instalando (limite 300s)...
 winget RustDesk: FALHOU/INCONCLUSIVO
-rustdesk_exe: 
+winget_out: -
+winget_out: -
+winget_out: No package found matching input criteria.
+--- 1b) DOWNLOAD DIRETO GITHUB RUSTDESK ---
+release: 1.5.5
+asset: rustdesk-1.5.5-x86_64.msi
+download bytes: 26865664
+msiexec rc: 0
+rustdesk_exe: C:\Program Files\RustDesk\RustDesk.exe
+rustdesk_versao: 1.5.5+73
+rustdesk_help_ok: False primeiras_linhas: TIMEOUT
 --- 2) SERVICO ---
-servico: NAO ENCONTRADO
+servico: RustDesk status=Running start=Automatic
 --- 3) FIREWALL ---
+firewall: regra RustDesk criada
 --- 4) SENHA PERMANENTE + OPCOES ---
+password ok=True saida: Done!
+option approve-mode ok=True saida: 
+option verification-method ok=True saida: 
+servico reiniciado apos senha
 --- 5) ID + VERIFICACAO ---
-rustdesk_id: 
-servico_status_final: ausente
-senha_definida: False
---- 6) RESERVA ANYDESK (RustDesk falhou) ---
-search: AnyDesk       AnyDesk.AnyDesk              9.8.5   ProductCode: anydesk winget
-search: Aspia Client  DmitryChapyshev.AspiaClient  2.7.0   Tag: anydesk         winget
-search: Aspia Console DmitryChapyshev.AspiaConsole 2.7.0   Tag: anydesk         winget
-search: StarDesk      Stardesk.Stardesk            1.0.5   Tag: anydesk         winget
-winget AnyDesk: FALHOU/INCONCLUSIVO
-anydesk_exe: 
+rustdesk_id: 142475574
+servico_status_final: Running
+senha_definida: True
 --- FIM RUSTDESK ---
