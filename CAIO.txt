@@ -1,17 +1,23 @@
-CAIO HUMANO v2 - usa apps, joga ao extremo, nao-explicito
-data_utc : 2026-12-11T16:35:53Z
-processo : rodando pid 9924
---- implante sessao viva ---
-implante 2026-12-11T16:35:53Z
-arquivo gravado bytes: 13261
-python: C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe
-startup bat: True
-lancado pid 9924 via C:\hostedtoolcache\windows\Python\3.12.10\x64\pythonw.exe
-base existe: True
-arquivos: caio_humano.py, caio.lock, caio.log, diario.txt, status.txt
---- apps/jogos que ja usou ---
-nada ainda
---- diario (ultimas linhas) ---
-[2026-12-11 16:36:11] Caio humano v2 acordou: uso apps, jogo ao extremo, esse PC e meu
-[2026-12-11 16:36:11] catalogo que eu conheco: Chrome, Firefox, VLC, Notepad++, Paint, Bloco de Notas, Explorador, Calculadora, Windows Terminal, PowerToys, BlueStacks, Paciencia (Solitaire)
-[2026-12-11 16:36:11] organizei meu canto, 5 itens: caio.lock, caio.log, caio_humano.py, diario.txt, status.txt
+CAIO HUMANO v3 - ritmo extremo 3-8s, nao-explicito
+data_utc : 2026-12-11T16:46:19Z
+processo : rodando pid 10516 sessao 2
+arquivo  : 11235 bytes
+--- status ---
+pid: 10516
+sessao: 2
+usuario: runneradmin
+ultima_acao: [2026-12-11 16:46:46] desenhei uma casinha no Paint, artista da Zona Leste
+
+--- diario ultimas linhas ---
+[2026-12-11 16:38:04] aprendi a usar: Notepad++. quero tentar depois: usar area de trabalho virtual igual pro
+[2026-12-11 16:41:32] organizei meu canto, 6 itens: aprendido.txt, caio.lock, caio.log, caio_humano.py, diario.txt, status.txt
+[2026-12-11 16:42:24] SESSAO DE JOGO: Paciencia do Windows
+[2026-12-11 16:43:24] abri Paciencia (Solitaire)
+[2026-12-11 16:43:24] aprendi a usar: Paciencia (Solitaire). quero tentar depois: desenhar algo decente no Paint
+[2026-12-11 16:45:24] fim da sessao: 392 comandos, treino pesado
+[2026-12-11 16:46:22] Caio humano v3 ACORDOU em ritmo extremo: acao a cada 3-8s, sessao 2, usuario runneradmin, esse PC e meu
+[2026-12-11 16:46:26] mouse girando na tela, to aqui, acordado e rapido
+[2026-12-11 16:46:29] abri Bloco de Notas - Tô no Discord e no Valorant, alternando entre call e partida.
+[2026-12-11 16:46:34] digitei no Bloco de Notas na frente de todo mundo
+[2026-12-11 16:46:41] abri Paint - Tô no Discord e no Valorant, alternando entre call e partida.
+[2026-12-11 16:46:46] desenhei uma casinha no Paint, artista da Zona Leste
