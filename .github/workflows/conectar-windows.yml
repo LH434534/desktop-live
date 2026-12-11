@@ -392,6 +392,30 @@ jobs:
           } catch { "publicacao BOOT_PERSIST ERRO: $($_.Exception.Message)" }
           exit 0
 
+      - name: '5c/8 IA-Vigia autonomo (best-effort)'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $vigia = "C:\Users\winuser\Documents\IA-Vigia\vigia.py"
+          if (Test-Path $vigia) {
+            $py = (Get-Command python -ErrorAction SilentlyContinue).Source
+            $pyw = if ($py) { $py -replace 'python\.exe$', 'pythonw.exe' } else { '' }
+            if ($pyw -and (Test-Path $pyw)) {
+              Start-Process $pyw -ArgumentList "`"$vigia`"" -WindowStyle Hidden
+              "IA-Vigia lancado: $pyw $vigia"
+            } elseif ($py) {
+              Start-Process $py -ArgumentList "`"$vigia`"" -WindowStyle Hidden
+              "IA-Vigia lancado: $py $vigia"
+            } else {
+              "IA-Vigia: python nao encontrado, pulando"
+            }
+          } else {
+            "IA-Vigia: vigia.py nao encontrado, pulando"
+          }
+          exit 0
+
       - name: '6/8 mantem vivo, auto-repara e renova'
         shell: pwsh
         run: |
