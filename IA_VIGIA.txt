@@ -1,8 +1,32 @@
-IA_VIGIA - vigia autonomo do Windows plasma
-data_utc       : 2026-12-11T13:58:41Z
-pid            : 3384
-checks         : {"TermService": "Running", "Tailscale": "Running", "RustDesk": "Running", "Audiosrv": "Running", "rdp_3389": true, "explorer": true, "disco_livre_gb": 15.46, "ram_livre_mb": 13108, "heartbeat": "idade 618s", "heartbeat_idade_s": 618}
-ultima_acao    : nenhuma
-ultima_ia      : nunca
-log_local      : C:\Users\winuser\Documents\IA-Vigia\IA_VIGIA.log
-nota           : camada rapida deterministica corrige em segundos; IA so diagnostica e escolhe acao da allowlist
+IA_VIGIA - implantacao 2026-12-11T13:58:27Z run 154
+vigia.py gravado: C:\Users\winuser\Documents\IA-Vigia\vigia.py (18155 bytes)
+python sistema: C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe
+venv criado rc=0 em C:\Users\winuser\IA-Vigia\venv
+pip install gpt4free terminou rc=0
+g4f import FALHOU rc=1:           ^ SyntaxError: invalid syntax
+python do vigia: C:\hostedtoolcache\windows\Python\3.12.10\x64\pythonw.exe (g4f=False)
+teste de lanes terminou rc=0
+2026-12-11T13:58:39Z LANE g4f:deepseek-v3 FALHOU em 0.0s: ModuleNotFoundError: No module named 'g4f'
+2026-12-11T13:58:39Z LANE g4f:llama-3.3-70b FALHOU em 0.0s: ModuleNotFoundError: No module named 'g4f'
+2026-12-11T13:58:39Z LANE g4f:auto FALHOU em 0.0s: ModuleNotFoundError: No module named 'g4f'
+2026-12-11T13:58:39Z LANE g4f:gpt-4o-mini FALHOU em 0.0s: ModuleNotFoundError: No module named 'g4f'
+2026-12-11T13:58:39Z LANE pollinations OK em 0.6s: OK
+processo vigia rodando: 1 pid(s) 3384
+startup criado: C:\Users\winuser\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\IA-Vigia.bat
+teste controlado: Audiosrv antes=Running, parando agora...
+teste controlado OK: Audiosrv religado pelo vigia em 10 segundos
+servico TermService : Running
+servico Tailscale : Running
+servico RustDesk : Running
+servico Audiosrv : Running
+explorer: 1
+--- ultimas linhas do IA_VIGIA.log ---
+2026-12-11T13:58:39Z LANE g4f:deepseek-v3 FALHOU em 0.0s: ModuleNotFoundError: No module named 'g4f'
+2026-12-11T13:58:39Z LANE g4f:llama-3.3-70b FALHOU em 0.0s: ModuleNotFoundError: No module named 'g4f'
+2026-12-11T13:58:39Z LANE g4f:auto FALHOU em 0.0s: ModuleNotFoundError: No module named 'g4f'
+2026-12-11T13:58:39Z LANE g4f:gpt-4o-mini FALHOU em 0.0s: ModuleNotFoundError: No module named 'g4f'
+2026-12-11T13:58:39Z LANE pollinations OK em 0.6s: OK
+2026-12-11T13:58:41Z IA-Vigia iniciado pid=3384 workspace=D:\a\desktop-live\desktop-live python=C:\hostedtoolcache\windows\Python\3.12.10\x64\pythonw.exe
+2026-12-11T13:58:43Z IA_VIGIA.txt publicado no repo
+log_local: C:\Users\winuser\Documents\IA-Vigia\IA_VIGIA.log
+nota: correcao em segundos e da camada deterministica (allowlist); IA so diagnostica e escolhe acao da allowlist, nunca executa comando livre
