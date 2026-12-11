@@ -1,0 +1,63 @@
+CONFIG_PLASMA - 2026-12-11T01:40:26Z
+so: Microsoft Windows Server 2025 Datacenter
+usuario_execucao: runneradmin
+--- 1) DEVELOPER MODE / SIDELOAD ---
+dev_mode: AllowAllTrustedApps=1 AllowDevelopmentWithoutDevLicense=1 (1 = sideload .appx/.msix liberado)
+--- 2) WINGET ---
+winget: v1.11.510
+winget 7zip.7zip : ja instalado (pulando)
+winget VideoLAN.VLC : instalando (limite 180s)...
+winget VideoLAN.VLC : OK
+winget Google.Chrome : ja instalado (pulando)
+winget Mozilla.Firefox : ja instalado (pulando)
+winget qBittorrent.qBittorrent : instalando (limite 180s)...
+winget qBittorrent.qBittorrent : OK
+winget Notepad++.Notepad++ : instalando (limite 180s)...
+winget Notepad++.Notepad++ : OK
+winget Microsoft.PowerToys : instalando (limite 180s)...
+winget Microsoft.PowerToys : OK
+winget Microsoft.WindowsTerminal : ja instalado (pulando)
+--- 3) CHOCOLATEY ---
+choco: ja instalado 2.7.5
+choco aria2/wget: executado (confira versoes abaixo)
+check aria2c: C:\ProgramData\Chocolatey\bin\aria2c.exe
+check wget: C:\ProgramData\Chocolatey\bin\wget.exe
+--- 4) APKs - ADB / PLATFORM-TOOLS ---
+winget Google.PlatformTools : instalando (limite 180s)...
+winget Google.PlatformTools : OK
+adb: NAO ENCONTRADO no PATH
+pasta APKs: C:\Users\winuser\Downloads\APKs (criada)
+atalho Desktop\APKs.lnk: OK
+--- 5) EMULADOR ANDROID (WSA / BlueStacks) - PROVA DE VIRTUALIZACAO ---
+virtualizacao_firmware: True
+hyperv_feature: 
+WSA: PULADO - sem virtualizacao aninhada neste runner (virt=True hyperv=). Emulador Android nao roda aqui.
+BlueStacks/LDPlayer: PULADO pelo mesmo motivo (precisam de virtualizacao aninhada, indisponivel no runner do GitHub).
+Caminho funcional de APK: baixar o APK no navegador e instalar no celular, ou via adb num celular com depuracao ativada.
+--- 6) ATALHOS DE SITES DE APK ---
+atalhos APKMirror.url e APKPure.url na Area de Trabalho: OK
+--- 7) GUIA COMO_BAIXAR_APKS.txt ---
+guia Desktop\COMO_BAIXAR_APKS.txt: OK
+--- 8) VERIFICACAO FINAL ---
+check 7zip.7zip : presente
+check VideoLAN.VLC : presente
+check Google.Chrome : presente
+check Mozilla.Firefox : presente
+check qBittorrent.qBittorrent : presente
+check Notepad++.Notepad++ : presente
+check Microsoft.PowerToys : presente
+check Microsoft.WindowsTerminal : presente
+check Google.PlatformTools : presente
+check cmd 7z: C:\ProgramData\Chocolatey\bin\7z.exe
+check cmd vlc: ausente no PATH
+check cmd chrome: ausente no PATH
+check cmd firefox: ausente no PATH
+check cmd qbittorrent: ausente no PATH
+check cmd notepad++: ausente no PATH
+check cmd adb: ausente no PATH
+check cmd choco: C:\ProgramData\Chocolatey\bin\choco.exe
+check cmd aria2c: C:\ProgramData\Chocolatey\bin\aria2c.exe
+check cmd wget: C:\ProgramData\Chocolatey\bin\wget.exe
+pasta APKs existe: True
+guia existe: True
+--- FIM CONFIG_PLASMA ---
