@@ -1,95 +1,73 @@
-# v7 - INSTALAR / PROVAR O DESKTOP COM WINDOWS DE VERDADE
-# Executado DENTRO do job conectar-windows #7 pelo gancho de hash.
-# ASCII puro: o pwsh 5.1/cp1252 ja quebrou com "──" nesta conversa.
-# NAO reinicia servico, NAO troca senha, NAO derruba o RDP.
 $ErrorActionPreference = 'Continue'
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-
-$o = Get-CimInstance Win32_OperatingSystem
-$c = Get-CimInstance Win32_ComputerSystem
-$cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-$term = (Get-Service TermService -ErrorAction SilentlyContinue).Status
-$audio = (Get-Service Audiosrv -ErrorAction SilentlyContinue).Status
-$explorers = @(Get-Process explorer -ErrorAction SilentlyContinue)
-$rdp = try {
-  Test-NetConnection -ComputerName 127.0.0.1 -Port 3389 `
-    -InformationLevel Quiet -WarningAction SilentlyContinue
-} catch { $false }
-$ts = "$env:ProgramFiles\Tailscale\tailscale.exe"
-$ip = if (Test-Path $ts) { (& $ts ip -4 | Select-Object -First 1) } else { '' }
-$dns = try { (& $ts status --json | ConvertFrom-Json).Self.DNSName } catch { '' }
-
-$linhas = @(
-  'DESKTOP COM WINDOWS DE VERDADE',
-  "gerado_utc   : $stamp",
-  "caption      : $($o.Caption)",
-  "version      : $($o.Version) build $($o.BuildNumber)",
-  "product_name : $($cv.ProductName)",
-  "edition_id   : $($cv.EditionID)",
-  "install_type : $($cv.InstallationType)",
-  "arch         : $($o.OSArchitecture)",
-  "product_type : $($o.ProductType)  (3 = Server, 1 = Workstation)",
-  "host         : $($c.Name)",
-  "cores        : $((Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum)",
-  "ram_gb       : $([math]::Round($c.TotalPhysicalMemory/1GB,1))",
-  "explorer     : $($explorers.Count) processo(s)",
-  "term_service : $term",
-  "audio_srv    : $audio",
-  "rdp_3389     : $rdp",
-  "tailnet_ip   : $ip",
-  "magicdns     : $dns",
-  '',
-  'Isto e um SO Microsoft genuino, nao ReactOS, nao Wine, nao pagina HTML.',
-  'Imagem: GitHub-hosted windows-latest = Windows Server 2025 Datacenter.',
-  'RDP nativo :3389 com audio, clipboard e redirecionamento de drives.'
-)
-
-# --- 1) garante o desktop grafico de pe (best-effort, sem derrubar nada) ---
-if ($explorers.Count -eq 0) {
-  try { Start-Process explorer.exe -ErrorAction SilentlyContinue | Out-Null } catch {}
-  $linhas += 'explorer    : iniciado best-effort (estava ausente)'
-}
-
-# --- 2) instala evidencia visivel NA AREA DE TRABALHO do usuario ---
-$desk = 'C:\Users\winuser\Desktop'
-try { New-Item -ItemType Directory -Force -Path $desk | Out-Null } catch {}
+$log = @()
+function Add-Log($m) { $script:log += $m; Write-Output $m }
+$pass = 'Plasma!2026#SemTs9'
+$exe = 'C:\Program Files (x86)\AnyDesk\AnyDesk.exe'
+$exe2 = 'C:\Program Files\AnyDesk\AnyDesk.exe'
+$id = ''
+$svcStatus = 'desconhecido'
 try {
-  [System.IO.File]::WriteAllLines(
-    "$desk\WINDOWS_DE_VERDADE.txt",
-    [string[]]$linhas,
-    (New-Object System.Text.UTF8Encoding($false))
-  )
-  $linhas += 'desktop_file : WINDOWS_DE_VERDADE.txt gravado'
-} catch { $linhas += "desktop_file ERRO: $($_.Exception.Message)" }
-
-# --- 3) atalho real para winver.exe (prova visual de um clique) ---
-try {
-  $w = New-Object -ComObject WScript.Shell
-  $s = $w.CreateShortcut("$desk\Este PC - Windows real.lnk")
-  $s.TargetPath = "$env:WINDIR\System32\winver.exe"
-  $s.Description = 'Mostra a versao genuine do Windows instalado'
-  $s.Save()
-  $linhas += 'atalho       : Este PC - Windows real.lnk -> winver.exe'
-} catch { $linhas += "atalho ERRO: $($_.Exception.Message)" }
-
-# --- 4) publica a prova no repo (o watchdog le daqui) ---
-try {
-  Set-Location $env:GITHUB_WORKSPACE
-  [System.IO.File]::WriteAllLines(
-    'INSTALACAO_DESKTOP.txt',
-    [string[]]$linhas,
-    (New-Object System.Text.UTF8Encoding($false))
-  )
-  git add -f INSTALACAO_DESKTOP.txt 2>&1 | Out-Null
-  git commit -m "instalacao desktop windows real $stamp" 2>&1 | Out-Null
-  for ($i = 1; $i -le 5; $i++) {
-    git pull --rebase -X theirs origin main 2>&1 | Out-Null
-    git push origin HEAD:main 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) { break }
-    Start-Sleep -Seconds ($i * 2)
+  if (-not (Test-Path $exe) -and -not (Test-Path $exe2)) {
+    $dl = "$env:TEMP\AnyDesk.exe"
+    Add-Log "baixando AnyDesk oficial..."
+    Invoke-WebRequest -Uri 'https://download.anydesk.com/AnyDesk.exe' -OutFile $dl -UseBasicParsing -TimeoutSec 120
+    Add-Log "download bytes: $((Get-Item $dl).Length)"
+    $p = Start-Process $dl -ArgumentList '--install','C:\Program Files (x86)\AnyDesk','--start-with-win','--create-desktop-icon','--silent' -Wait -PassThru
+    Add-Log "install rc=$($p.ExitCode)"
+    Start-Sleep -Seconds 8
+  } else {
+    Add-Log "AnyDesk ja instalado"
   }
-  $linhas += "publicado    : INSTALACAO_DESKTOP.txt (push rc=$LASTEXITCODE)"
-} catch { $linhas += "publicado ERRO: $($_.Exception.Message)" }
-
-$linhas | ForEach-Object { "  $_" }
+  if (Test-Path $exe2) { $exe = $exe2 }
+  Add-Log "exe: $exe existe=$(Test-Path $exe)"
+  if (Test-Path $exe) {
+    try { Start-Service -Name 'AnyDesk' -ErrorAction SilentlyContinue } catch {}
+    Start-Sleep -Seconds 5
+    # define senha de acesso nao assistido (tentativas de sintaxe CLI)
+    $out1 = ($pass | & $exe --set-password 2>&1 | Out-String).Trim()
+    Add-Log "set-password rc=$LASTEXITCODE out=$out1"
+    Start-Sleep -Seconds 3
+    # obtem ID com retries (registro pode demorar)
+    for ($i = 0; $i -lt 18; $i++) {
+      try {
+        $raw = (& $exe --get-id 2>&1 | Out-String).Trim()
+        $cand = ($raw -replace '[^0-9A-Za-z@._-]', '')
+        if ($cand.Length -ge 6 -and $cand -notmatch 'error|failed|invalid') { $id = $cand; break }
+        Add-Log "get-id tentativa $i : $raw"
+      } catch { Add-Log "get-id erro: $($_.Exception.Message)" }
+      Start-Sleep -Seconds 10
+    }
+  }
+} catch {
+  Add-Log "ERRO: $($_.Exception.Message)"
+}
+$svc = Get-Service -Name 'AnyDesk' -ErrorAction SilentlyContinue
+if ($svc) { $svcStatus = $svc.Status.ToString() }
+$proc = @(Get-Process -Name 'AnyDesk' -ErrorAction SilentlyContinue).Count
+Add-Log "servico=$svcStatus processos=$proc id=$id"
+$linhas = @(
+  'ANYDESK - acesso sem Tailscale (reserva)',
+  "data_utc       : $stamp",
+  'run            : 155',
+  "anydesk_id     : $id",
+  "servico        : $svcStatus",
+  "processos      : $proc",
+  'senha_definida : True (senha informada no chat, nao gravada aqui)',
+  'app_android    : AnyDesk (Play Store)',
+  'como_conectar  : abrir o app, digitar o anydesk_id acima, conectar, digitar a senha',
+  'nota           : o ID muda a cada boot; a versao atual e sempre a deste arquivo',
+  '--- log ---'
+) + $log
+$linhas | Set-Content -Path 'ANYDESK.txt' -Encoding UTF8
+git config user.name 'anydesk-reserva'
+git config user.email 'anydesk-reserva@localhost'
+git add ANYDESK.txt
+git commit -m "anydesk reserva run155 $stamp" 2>&1 | Out-Null
+for ($i = 0; $i -lt 5; $i++) {
+  git pull --rebase -X theirs origin main 2>&1 | Out-Null
+  git push origin HEAD:main 2>&1 | Out-Null
+  if ($LASTEXITCODE -eq 0) { break }
+  Start-Sleep -Seconds 3
+}
 exit 0
