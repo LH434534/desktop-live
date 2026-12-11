@@ -230,6 +230,83 @@ jobs:
           "$ip" | Set-Content -Path ip_windows.txt
           exit 0
 
+      - name: '5b/8 persistencia: dev mode + aria2/wget (best-effort)'
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          # plasma-boot-persist: reaplica o que nao persiste entre boots
+          # (modo desenvolvedor/sideload + aria2/wget). Best-effort:
+          # continue-on-error, falha aqui nunca derruba RDP/Tailscale/sucessor.
+          # Nao mexe em Perfil\REINSTALAR.txt (max 6 IDs).
+          $stamp = Get-Date -Format 'yyyy-MM-ddTHH:mm:ssZ'
+          $saida = & {
+          # plasma-boot-persist.ps1 - reaplica no boot o que NAO persiste entre sessoes
+          # do Windows plasma (workflow conectar-windows, repo LH434534/desktop-live):
+          #   1) modo desenvolvedor / sideload (.appx/.msix)
+          #   2) aria2 + wget via Chocolatey
+          # Idempotente e nao-fatal: qualquer falha aqui NAO pode derrubar RDP/Tailscale/sucessor.
+          # Blocos reaproveitados de config-plasma.ps1 (verificados na sessao 152, 2026-12-11).
+          # Nao mexe em Perfil\REINSTALAR.txt (max 6 IDs, ja cheia).
+          $ErrorActionPreference = 'Continue'
+          function Log($s) { Write-Output "[plasma-boot-persist] $s" }
+
+          try {
+            # 1) Developer mode / sideload
+            try {
+              New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Force | Out-Null
+              Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Name 'AllowAllTrustedApps' -Value 1 -Type DWord -Force
+              Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Name 'AllowDevelopmentWithoutDevLicense' -Value 1 -Type DWord -Force
+              $p = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+              Log "dev_mode: AllowAllTrustedApps=$($p.AllowAllTrustedApps) AllowDevelopmentWithoutDevLicense=$($p.AllowDevelopmentWithoutDevLicense) (1 = sideload liberado)"
+            } catch { Log "dev_mode: ERRO $($_.Exception.Message)" }
+
+            # 2) aria2/wget (pula se ja existirem)
+            $missing = @('aria2c','wget') | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
+            if (-not $missing) {
+              Log 'aria2/wget: ja presentes, pulando'
+            } else {
+              if (-not (Get-Command choco -ErrorAction SilentlyContinue)) {
+                Log 'choco: ausente, instalando (timeout 180s)...'
+                $job = Start-Job -ScriptBlock { Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1')) }
+                $done = Wait-Job $job -Timeout 180
+                if (-not $done) { Stop-Job $job | Out-Null; Log 'choco: TIMEOUT 180s na instalacao' }
+                else { Receive-Job $job | Out-Null; $env:Path += ';C:\ProgramData\chocolatey\bin'; Log "choco: instalador rodou, no PATH = $([bool](Get-Command choco -ErrorAction SilentlyContinue))" }
+                Remove-Job $job -Force -ErrorAction SilentlyContinue
+              }
+              if (Get-Command choco -ErrorAction SilentlyContinue) {
+                $job = Start-Job -ScriptBlock { choco install aria2 wget -y --no-progress 2>&1 | Out-String }
+                $done = Wait-Job $job -Timeout 180
+                if (-not $done) { Stop-Job $job | Out-Null; Log 'choco aria2/wget: TIMEOUT 180s' }
+                else { Receive-Job $job | Out-Null; Log 'choco aria2/wget: executado' }
+                Remove-Job $job -Force -ErrorAction SilentlyContinue
+              } else { Log 'choco: ausente, pulando aria2/wget' }
+              foreach ($t in @('aria2c','wget')) {
+                $c = Get-Command $t -ErrorAction SilentlyContinue
+                Log "check ${t}: $(if ($c) { $c.Source } else { 'ausente' })"
+              }
+            }
+          } catch { Log "ERRO geral (ignorado, boot segue): $($_.Exception.Message)" }
+          } 2>&1 | Out-String
+          $saida
+          try {
+            $linhas = @("BOOT_PERSIST - $stamp", "run: $env:GITHUB_RUN_NUMBER") + ($saida -split "`r?`n" | Where-Object { $_.Trim() })
+            $linhas | Set-Content -Path BOOT_PERSIST.txt -Encoding UTF8
+            git config user.name "conectar-windows"
+            git config user.email "conectar-windows@localhost"
+            git add BOOT_PERSIST.txt
+            git commit -m "boot persist devmode aria2 wget $stamp" 2>&1 | Out-Null
+            for ($i=0; $i -lt 5; $i++) {
+              git pull --rebase -X theirs origin main 2>&1 | Out-Null
+              git push origin HEAD:main 2>&1 | Out-Null
+              if ($LASTEXITCODE -eq 0) { break }
+              Start-Sleep -Seconds 3
+            }
+            "publicacao BOOT_PERSIST.txt: push rc=$LASTEXITCODE"
+          } catch { "publicacao BOOT_PERSIST ERRO: $($_.Exception.Message)" }
+          exit 0
+
       - name: '6/8 mantem vivo, auto-repara e renova'
         shell: pwsh
         run: |
