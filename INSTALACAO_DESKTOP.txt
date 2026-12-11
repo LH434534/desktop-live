@@ -1,5 +1,5 @@
 DESKTOP COM WINDOWS DE VERDADE
-gerado_utc   : 2026-12-11T18:00:49Z
+gerado_utc   : 2026-12-11T20:54:43Z
 caption      : Microsoft Windows Server 2025 Datacenter
 version      : 10.0.26100 build 26100
 product_name : Windows Server 2025 Datacenter
