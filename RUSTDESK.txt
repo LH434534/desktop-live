@@ -1,7 +1,7 @@
 RUSTDESK - acesso sem Tailscale
-data_utc       : 2026-12-12T08:17:16Z
-run            : 161
-rustdesk_id    : 91020210
+data_utc       : 2026-12-12T13:41:04Z
+run            : 162
+rustdesk_id    : 502075970
 servico        : Running
 senha_definida : True (mesma senha do winuser, nao gravada aqui)
 app_android    : RustDesk (Play Store), sem conta
