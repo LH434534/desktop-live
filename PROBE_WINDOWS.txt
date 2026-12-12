@@ -1,4 +1,4 @@
-data_utc : 2026-12-12T10:29:32Z
+data_utc : 2026-12-12T10:39:39Z
 alvo     : 100.83.210.110
 CR_bytes : 45 | head: 0300002d28e00000
 tentativa 1 resposta: 030000130ed00000123400022f080002
